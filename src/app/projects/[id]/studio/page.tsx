@@ -26,6 +26,7 @@ import { cyclePreviewViewport } from "@/features/codegen/lib/previewViewport";
 import type { PreviewViewport } from "@/features/codegen/lib/previewViewport";
 import type { CustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
 import { findCustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
+import { briefSiteUrl } from "@/features/codegen/lib/siteReimport";
 import {
   fetchActiveCodegenJob,
   listProjectAssets,
@@ -545,6 +546,7 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
       onClose={() => setSettingsOpen(false)}
       projectId={projectId}
       initialSettings={project?.settings ?? null}
+      initialSiteUrl={briefSiteUrl(project?.brief)}
       onSaved={() => void refetchProject()}
     />
     <PublishModal
