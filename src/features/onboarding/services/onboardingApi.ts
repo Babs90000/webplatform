@@ -73,6 +73,38 @@ export interface OnboardingSessionState {
   remaining_dynamic_questions: string[];
 }
 
+/** Données lues sur le site actuel du client (logo, couleur, photos, coordonnées, avis). */
+export interface SiteImport {
+  url: string;
+  ok: boolean;
+  error?: string;
+  business_name: string | null;
+  title: string | null;
+  h1: string | null;
+  tagline: string | null;
+  logo: string | null;
+  brand_color: string | null;
+  brand_color_readable: { main: string; dark: string } | null;
+  font: string | null;
+  photos: string[];
+  services: string[];
+  phone: { display: string; href: string } | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  opening_hours: string[];
+  socials: Array<{ network: string; url: string }>;
+  rating: { value: number; count: number } | null;
+  reviews: Array<{ text: string; author: string; rating: number }>;
+}
+
+export interface SiteImportResponse {
+  site_import: SiteImport;
+  useful: boolean;
+  /** Réponses du formulaire à pré-remplir (id de question → valeur). */
+  answers: Record<string, string>;
+}
+
 const getToken = () => useAuthStore.getState().token || undefined;
 
 export const onboardingApi = {
@@ -120,6 +152,14 @@ export const onboardingApi = {
   getSession: (sessionId: string): Promise<OnboardingSessionState> => {
     return api.get<OnboardingSessionState>(
       `/onboarding/${sessionId}`,
+      getToken(),
+    );
+  },
+
+  importSite: (url: string): Promise<SiteImportResponse> => {
+    return api.post<SiteImportResponse>(
+      "/onboarding/site-import",
+      { url },
       getToken(),
     );
   },

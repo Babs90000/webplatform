@@ -32,11 +32,12 @@ import {
   getProjectStudioPath,
 } from "@/lib/projectRoutes";
 import { DesignVariantsPicker } from "../DesignVariantsPicker";
+import { SiteImportPanel } from "../SiteImportPanel";
 
 const STYLE_OVERRIDE_KEY = "wp-style-override";
 
 const WELCOME_STEPS = [
-  { num: "1", title: "Brief express", desc: "Quelques questions sur votre activité et vos objectifs." },
+  { num: "1", title: "Brief express", desc: "Quelques questions — ou votre site actuel, dont on reprend logo, photos, coordonnées et avis." },
   { num: "2", title: "Approfondissement IA", desc: `${AI_ASSISTANT_NAME} affine le brief si nécessaire.` },
   { num: "3", title: "Studio", desc: "Génération HTML/CSS/JS et aperçu live en quelques minutes." },
 ] as const;
@@ -386,6 +387,31 @@ export const OnboardingWizard: React.FC = () => {
       case "url":
       case "color":
       default:
+        if (displayQuestion.id === "website_url") {
+          return (
+            <>
+              <Input
+                type="url"
+                value={(answers[displayQuestion.id] as string) || ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Nouvelle adresse : l'ancien import ne correspond plus
+                  setAnswers((prev) => {
+                    const next: Record<string, unknown> = { ...prev, website_url: value };
+                    delete next.site_import;
+                    return next;
+                  });
+                }}
+                placeholder={displayQuestion.placeholder || "https://monsite.fr"}
+              />
+              <SiteImportPanel
+                url={String(answers.website_url ?? "")}
+                answers={answers}
+                onApply={setAnswers}
+              />
+            </>
+          );
+        }
         return (
           <Input
             type={
