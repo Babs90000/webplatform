@@ -159,6 +159,25 @@ export const uploadProjectAsset = async (
   return data.asset.public_url;
 };
 
+export interface ProjectAsset {
+  id: string;
+  filename: string;
+  public_url: string;
+  mime_type?: string | null;
+  created_at?: string;
+}
+
+/** Médiathèque du projet (images importées, photos reprises du site actuel). */
+export const listProjectAssets = async (projectId: string): Promise<ProjectAsset[]> => {
+  const token = getAuthToken();
+  const res = await fetch(`${BASE}/projects/${projectId}/assets`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error("Médiathèque indisponible");
+  const data = (await res.json()) as { assets?: ProjectAsset[] };
+  return Array.isArray(data.assets) ? data.assets : [];
+};
+
 export type CodegenJobStatus = "queued" | "running" | "completed" | "failed";
 export type CodegenJobType = "generate" | "edit" | "audit";
 

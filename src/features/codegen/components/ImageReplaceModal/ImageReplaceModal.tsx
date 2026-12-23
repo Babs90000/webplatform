@@ -6,12 +6,16 @@ import { Modal } from "@/shared/components/Modal";
 import { Button } from "@/shared/components/Button";
 import { Icon } from "@/shared/components/Icon";
 import styles from "./ImageReplaceModal.module.css";
+import type { ProjectAsset } from "../../services/codegenApi";
+import { altFromFilename, isImportedAsset, sortLibrary } from "../../lib/mediaLibrary";
 
 interface ImageReplaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (url: string, alt?: string) => void;
   onUpload: (file: File) => Promise<string>;
+  /** Médiathèque du projet : vraies photos du site actuel proposées en premier. */
+  loadLibrary?: () => Promise<ProjectAsset[]>;
   title?: string;
 }
 
@@ -20,8 +24,11 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
   onClose,
   onConfirm,
   onUpload,
+  loadLibrary,
   title = "Remplacer l'image",
 }) => {
+  /** null = pas encore chargée pour cette ouverture. */
+  const [library, setLibrary] = useState<ProjectAsset[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const blobUrlRef = useRef<string | null>(null);
   const [url, setUrl] = useState("");
@@ -38,7 +45,7 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
     }
   };
 
-  const reset = (): void => {
+  const clearSelection = (): void => {
     revokeBlob();
     setUrl("");
     setAlt("");
@@ -46,6 +53,12 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
     setError(null);
     setIsDragging(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /** À la fermeture : la médiathèque sera rechargée à la prochaine ouverture. */
+  const reset = (): void => {
+    clearSelection();
+    setLibrary(null);
   };
 
   const handleClose = (): void => {
@@ -58,6 +71,30 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
     };
   }, []);
+
+  // Rechargée à chaque ouverture : une image importée entre-temps apparaît
+  useEffect(() => {
+    if (!isOpen || !loadLibrary) return;
+    let cancelled = false;
+    loadLibrary()
+      .then((assets) => {
+        if (!cancelled) setLibrary(sortLibrary(assets));
+      })
+      .catch(() => {
+        if (!cancelled) setLibrary([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, loadLibrary]);
+
+  const pickFromLibrary = (asset: ProjectAsset): void => {
+    revokeBlob();
+    setError(null);
+    setUrl(asset.public_url);
+    setPreview(asset.public_url);
+    if (!alt.trim()) setAlt(altFromFilename(asset.filename));
+  };
 
   const handleFile = useCallback(async (file: File): Promise<void> => {
     if (!file.type.startsWith("image/")) {
@@ -106,6 +143,32 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
     <Modal isOpen={isOpen} onClose={handleClose} title={title} size="sm">
       <div className={styles.body}>
 
+        {loadLibrary && (library === null || library.length > 0) && (
+          <section className={styles.library} aria-label="Vos images">
+            <span className={styles.fieldLabel}>Vos images</span>
+            {library === null ? (
+              <p className={styles.libraryHint}>Chargement de la médiathèque…</p>
+            ) : (
+              <div className={styles.libraryGrid}>
+                {library.map((asset) => (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    className={`${styles.libraryItem} ${url === asset.public_url ? styles.librarySelected : ""}`}
+                    onClick={() => pickFromLibrary(asset)}
+                    aria-pressed={url === asset.public_url}
+                    title={altFromFilename(asset.filename) || asset.filename}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={asset.public_url} alt={altFromFilename(asset.filename)} loading="lazy" />
+                    {isImportedAsset(asset) && <span className={styles.libraryBadge}>Site actuel</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Zone drop */}
         <div
           className={`${styles.dropzone} ${isDragging ? styles.dragging : ""} ${preview ? styles.hasPreview : ""}`}
@@ -129,7 +192,7 @@ export const ImageReplaceModal: React.FC<ImageReplaceModalProps> = ({
               <button
                 type="button"
                 className={styles.removeBtn}
-                onClick={(e) => { e.stopPropagation(); reset(); }}
+                onClick={(e) => { e.stopPropagation(); clearSelection(); }}
                 aria-label="Supprimer l'image"
               >
                 <Icon icon={X} size="xs" />
