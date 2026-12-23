@@ -66,6 +66,12 @@ export type CodegenSseEvent =
       review_score?: number;
       client_ready?: boolean;
     }
+  | {
+      /** Garde-fou « vraies données » : contenus inventés corrigés, points à vérifier. */
+      type: "truth_report";
+      fixes: string[];
+      warnings: string[];
+    }
   | { type: "error"; message: string };
 
 const authHeaders = (): Record<string, string> => {
