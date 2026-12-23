@@ -66,6 +66,12 @@ export type CodegenSseEvent =
       review_score?: number;
       client_ready?: boolean;
     }
+  | {
+      /** Garde-fou « vraies données » : contenus inventés corrigés, points à vérifier. */
+      type: "truth_report";
+      fixes: string[];
+      warnings: string[];
+    }
   | { type: "error"; message: string };
 
 const authHeaders = (): Record<string, string> => {
@@ -151,6 +157,25 @@ export const uploadProjectAsset = async (
   if (!res.ok) throw new Error("Échec de l'import de l'image");
   const data = (await res.json()) as { asset: UploadedAsset };
   return data.asset.public_url;
+};
+
+export interface ProjectAsset {
+  id: string;
+  filename: string;
+  public_url: string;
+  mime_type?: string | null;
+  created_at?: string;
+}
+
+/** Médiathèque du projet (images importées, photos reprises du site actuel). */
+export const listProjectAssets = async (projectId: string): Promise<ProjectAsset[]> => {
+  const token = getAuthToken();
+  const res = await fetch(`${BASE}/projects/${projectId}/assets`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error("Médiathèque indisponible");
+  const data = (await res.json()) as { assets?: ProjectAsset[] };
+  return Array.isArray(data.assets) ? data.assets : [];
 };
 
 export type CodegenJobStatus = "queued" | "running" | "completed" | "failed";

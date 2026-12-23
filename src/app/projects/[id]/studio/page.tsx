@@ -26,8 +26,10 @@ import { cyclePreviewViewport } from "@/features/codegen/lib/previewViewport";
 import type { PreviewViewport } from "@/features/codegen/lib/previewViewport";
 import type { CustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
 import { findCustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
+import { briefSiteUrl } from "@/features/codegen/lib/siteReimport";
 import {
   fetchActiveCodegenJob,
+  listProjectAssets,
   saveProjectFile,
   uploadProjectAsset,
 } from "@/features/codegen/services/codegenApi";
@@ -134,6 +136,7 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
     mode: "image" | "background";
     current?: string;
   } | null>(null);
+  const loadLibrary = useCallback(() => listProjectAssets(projectId), [projectId]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -531,6 +534,7 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
       onClose={() => setPendingImage(null)}
       onConfirm={(url, alt) => void handleImageConfirm(url, alt)}
       onUpload={(file) => uploadProjectAsset(projectId, file)}
+      loadLibrary={loadLibrary}
       title={
         pendingImage?.mode === "background"
           ? "Changer le fond"
@@ -542,6 +546,7 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
       onClose={() => setSettingsOpen(false)}
       projectId={projectId}
       initialSettings={project?.settings ?? null}
+      initialSiteUrl={briefSiteUrl(project?.brief)}
       onSaved={() => void refetchProject()}
     />
     <PublishModal

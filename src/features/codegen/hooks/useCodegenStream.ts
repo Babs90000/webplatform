@@ -16,6 +16,7 @@ import { offerNavMobilePreviewAfterAudit } from "../lib/offerNavMobilePreview";
 import type { ReviewExpertScores } from "../lib/creativeCommittee";
 import { useStudioStore } from "../store/studioStore";
 import { toast } from "@/store/toast";
+import { summarizeTruthReport } from "../lib/truthReport";
 
 const GENERATION_TASKS = [
   "Analyse du brief",
@@ -287,6 +288,12 @@ export const useCodegenStream = (projectId: string) => {
           setStatusMessage(
             `Finitions ${event.pass}/${event.max_passes} appliquées — re-contrôle qualité…`,
           );
+          break;
+        }
+        case "truth_report": {
+          const { fixes, warnings } = summarizeTruthReport(event.fixes, event.warnings);
+          if (fixes) toast.success(fixes, 8_000);
+          if (warnings) toast.info(warnings, 12_000);
           break;
         }
         case "review_quality_warning": {

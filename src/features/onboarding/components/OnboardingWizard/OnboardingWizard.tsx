@@ -32,11 +32,13 @@ import {
   getProjectStudioPath,
 } from "@/lib/projectRoutes";
 import { DesignVariantsPicker } from "../DesignVariantsPicker";
+import { SiteImportPanel } from "../SiteImportPanel";
+import { buildQuestionSteps } from "../../lib/questionSteps";
 
 const STYLE_OVERRIDE_KEY = "wp-style-override";
 
 const WELCOME_STEPS = [
-  { num: "1", title: "Brief express", desc: "Quelques questions sur votre activité et vos objectifs." },
+  { num: "1", title: "Brief express", desc: "Quelques questions — ou votre site actuel, dont on reprend logo, photos, coordonnées et avis." },
   { num: "2", title: "Approfondissement IA", desc: `${AI_ASSISTANT_NAME} affine le brief si nécessaire.` },
   { num: "3", title: "Studio", desc: "Génération HTML/CSS/JS et aperçu live en quelques minutes." },
 ] as const;
@@ -57,6 +59,7 @@ export const OnboardingWizard: React.FC = () => {
   const [fakeStatusIndex, setFakeStatusIndex] = useState<number>(0);
   const [startError, setStartError] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
+  const [prefilled, setPrefilled] = useState<Set<string>>(new Set());
 
   const startOnboarding = useStartOnboarding();
   const submitBase = useSubmitBaseAnswers();
@@ -118,6 +121,7 @@ export const OnboardingWizard: React.FC = () => {
       setProjectId(res.project_id);
       setBaseQuestions(res.questions);
       setAnswers({});
+      setPrefilled(new Set());
       setCurrentStep(0);
       setPhase("base");
     } catch (err) {
@@ -158,39 +162,50 @@ export const OnboardingWizard: React.FC = () => {
   };
 
   const currentQuestionsList = phase === "base" ? baseQuestions : dynamicQuestions;
-  const currentQuestion = currentQuestionsList[currentStep];
-  const displayQuestion = currentQuestion
-    ? withOtherOption(currentQuestion)
-    : undefined;
+  // Questions d'un même groupe (coordonnées, identité visuelle) sur un seul écran
+  const steps = buildQuestionSteps(currentQuestionsList);
+  const baseStepCount = buildQuestionSteps(baseQuestions).length;
+  const step = steps[currentStep];
+  const stepQuestions = (step?.questions ?? []).map(withOtherOption);
 
-  const isCurrentStepValid = (): boolean => {
-    if (!displayQuestion) return false;
-    return isQuestionAnswerValid(displayQuestion, answers);
+  const isCurrentStepValid = (): boolean =>
+    stepQuestions.length > 0 &&
+    stepQuestions.every((q) => isQuestionAnswerValid(q, answers));
+
+  const setAnswer = (questionId: string, val: unknown) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: val }));
+    // Modifié à la main : ce n'est plus une donnée « reprise du site »
+    setPrefilled((prev) => {
+      if (!prev.has(questionId)) return prev;
+      const next = new Set(prev);
+      next.delete(questionId);
+      return next;
+    });
   };
 
-  const handleValueChange = (val: unknown) => {
-    if (!displayQuestion) return;
-    setAnswers((prev) => ({ ...prev, [displayQuestion.id]: val }));
-  };
-
-  const renderOtherInput = () => {
-    if (!displayQuestion || !isOtherSelected(displayQuestion, answers)) {
+  const renderOtherInput = (question: OnboardingQuestion) => {
+    if (!isOtherSelected(question, answers)) {
       return null;
     }
     return (
       <Input
         type="text"
-        value={String(answers[otherFieldKey(displayQuestion.id)] ?? "")}
+        value={String(answers[otherFieldKey(question.id)] ?? "")}
         onChange={(e) =>
           setAnswers((prev) => ({
             ...prev,
-            [otherFieldKey(displayQuestion.id)]: e.target.value,
+            [otherFieldKey(question.id)]: e.target.value,
           }))
         }
         placeholder="Précisez votre réponse…"
       />
     );
   };
+
+  const prefilledBadge = (questionId: string) =>
+    prefilled.has(questionId) ? (
+      <span className={styles.prefilledBadge}>Repris de votre site</span>
+    ) : null;
 
   const handleNext = async () => {
     setStepError(null);
@@ -199,7 +214,7 @@ export const OnboardingWizard: React.FC = () => {
       return;
     }
 
-    if (currentStep < currentQuestionsList.length - 1) {
+    if (currentStep < steps.length - 1) {
       setCurrentStep((prev) => prev + 1);
       return;
     }
@@ -287,26 +302,24 @@ export const OnboardingWizard: React.FC = () => {
       setCurrentStep((prev) => prev - 1);
     } else if (phase === "dynamic") {
       setPhase("base");
-      setCurrentStep(baseQuestions.length - 1);
+      setCurrentStep(baseStepCount - 1);
     }
   };
 
-  const renderQuestionInput = () => {
-    if (!displayQuestion) return null;
-
-    switch (displayQuestion.type) {
+  const renderQuestionInput = (question: OnboardingQuestion) => {
+    switch (question.type) {
       case "choice":
         return (
           <>
             <div className={styles.choiceGrid}>
-              {displayQuestion.options?.map((opt) => {
-                const active = answers[displayQuestion.id] === opt.value;
+              {question.options?.map((opt) => {
+                const active = answers[question.id] === opt.value;
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     className={`${styles.choiceCard} ${active ? styles.choiceCardActive : ""}`}
-                    onClick={() => handleValueChange(opt.value)}
+                    onClick={() => setAnswer(question.id, opt.value)}
                   >
                     {opt.emoji && <span className={styles.emoji}>{opt.emoji}</span>}
                     <span className={styles.choiceLabel}>{opt.label}</span>
@@ -317,7 +330,7 @@ export const OnboardingWizard: React.FC = () => {
                 );
               })}
             </div>
-            <div className={styles.otherInputWrap}>{renderOtherInput()}</div>
+            <div className={styles.otherInputWrap}>{renderOtherInput(question)}</div>
           </>
         );
 
@@ -325,14 +338,14 @@ export const OnboardingWizard: React.FC = () => {
         return (
           <>
             <div className={styles.chipsContainer}>
-              {displayQuestion.options?.map((opt) => {
-                const currentVal = (answers[displayQuestion.id] as string[]) || [];
+              {question.options?.map((opt) => {
+                const currentVal = (answers[question.id] as string[]) || [];
                 const active = currentVal.includes(opt.value);
                 const toggleOption = () => {
                   if (active) {
-                    handleValueChange(currentVal.filter((v) => v !== opt.value));
+                    setAnswer(question.id, currentVal.filter((v) => v !== opt.value));
                   } else {
-                    handleValueChange([...currentVal, opt.value]);
+                    setAnswer(question.id, [...currentVal, opt.value]);
                   }
                 };
                 return (
@@ -348,7 +361,7 @@ export const OnboardingWizard: React.FC = () => {
                 );
               })}
             </div>
-            <div className={styles.otherInputWrap}>{renderOtherInput()}</div>
+            <div className={styles.otherInputWrap}>{renderOtherInput(question)}</div>
           </>
         );
 
@@ -356,10 +369,10 @@ export const OnboardingWizard: React.FC = () => {
         return (
           <textarea
             className={styles.textarea}
-            value={(answers[displayQuestion.id] as string) || ""}
-            onChange={(e) => handleValueChange(e.target.value)}
-            placeholder={displayQuestion.placeholder || "Saisissez votre réponse ici..."}
-            maxLength={displayQuestion.max_length}
+            value={(answers[question.id] as string) || ""}
+            onChange={(e) => setAnswer(question.id, e.target.value)}
+            placeholder={question.placeholder || "Saisissez votre réponse ici..."}
+            maxLength={question.max_length}
           />
         );
 
@@ -367,13 +380,13 @@ export const OnboardingWizard: React.FC = () => {
         return (
           <div className={styles.scaleContainer}>
             {[1, 2, 3, 4, 5].map((val) => {
-              const active = answers[displayQuestion.id] === val;
+              const active = answers[question.id] === val;
               return (
                 <button
                   key={val}
                   type="button"
                   className={`${styles.scaleButton} ${active ? styles.scaleButtonActive : ""}`}
-                  onClick={() => handleValueChange(val)}
+                  onClick={() => setAnswer(question.id, val)}
                 >
                   {val}
                 </button>
@@ -386,18 +399,46 @@ export const OnboardingWizard: React.FC = () => {
       case "url":
       case "color":
       default:
+        if (question.id === "website_url") {
+          return (
+            <>
+              <Input
+                type="url"
+                value={(answers[question.id] as string) || ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Nouvelle adresse : l'ancien import ne correspond plus
+                  setAnswers((prev) => {
+                    const next: Record<string, unknown> = { ...prev, website_url: value };
+                    delete next.site_import;
+                    return next;
+                  });
+                }}
+                placeholder={question.placeholder || "https://monsite.fr"}
+              />
+              <SiteImportPanel
+                url={String(answers.website_url ?? "")}
+                answers={answers}
+                onApply={(next, filled) => {
+                  setAnswers(next);
+                  setPrefilled(new Set(filled));
+                }}
+              />
+            </>
+          );
+        }
         return (
           <Input
             type={
-              displayQuestion.type === "url"
+              question.type === "url"
                 ? "url"
-                : displayQuestion.type === "color"
+                : question.type === "color"
                   ? "color"
                   : "text"
             }
-            value={(answers[displayQuestion.id] as string) || ""}
-            onChange={(e) => handleValueChange(e.target.value)}
-            placeholder={displayQuestion.placeholder || "Réponse..."}
+            value={(answers[question.id] as string) || ""}
+            onChange={(e) => setAnswer(question.id, e.target.value)}
+            placeholder={question.placeholder || "Réponse..."}
           />
         );
     }
@@ -577,7 +618,7 @@ export const OnboardingWizard: React.FC = () => {
     );
   }
 
-  const totalQuestions = currentQuestionsList.length;
+  const totalQuestions = steps.length;
   const progressPercent = ((currentStep + 1) / totalQuestions) * 100;
   const backDisabled = currentStep === 0 && phase === "base";
 
@@ -597,10 +638,11 @@ export const OnboardingWizard: React.FC = () => {
           {phase === "dynamic" && (
             <span className={styles.phaseTag}>Question personnalisée</span>
           )}
-          <h2 className={styles.title}>{displayQuestion?.question}</h2>
-          {displayQuestion?.subtitle && (
-            <p className={styles.subtitle}>{displayQuestion.subtitle}</p>
-          )}
+          <h2 className={styles.title}>
+            {step?.title}
+            {step && !step.grouped && prefilledBadge(step.questions[0].id)}
+          </h2>
+          {step?.subtitle && <p className={styles.subtitle}>{step.subtitle}</p>}
         </div>
 
         <div className={styles.questionBody}>
@@ -610,7 +652,22 @@ export const OnboardingWizard: React.FC = () => {
               <p>{stepError}</p>
             </div>
           )}
-          {renderQuestionInput()}
+          {step?.grouped ? (
+            <div className={styles.groupFields}>
+              {stepQuestions.map((q) => (
+                <div key={q.id} className={styles.groupField}>
+                  <label className={styles.groupLabel}>
+                    {q.question}
+                    {prefilledBadge(q.id)}
+                  </label>
+                  {q.subtitle && <p className={styles.groupHint}>{q.subtitle}</p>}
+                  {renderQuestionInput(q)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            stepQuestions[0] && renderQuestionInput(stepQuestions[0])
+          )}
         </div>
 
         <div className={styles.footerActions}>

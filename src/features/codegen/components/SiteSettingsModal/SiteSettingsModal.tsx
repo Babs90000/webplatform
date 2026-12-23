@@ -10,12 +10,14 @@ import {
   Image as ImageIcon,
   Trash2,
   Zap,
+  Globe,
 } from "lucide-react";
 import styles from "./SiteSettingsModal.module.css";
 import { Button } from "@/shared/components/Button";
 import { Input } from "@/shared/components/Input";
 import { Icon } from "@/shared/components/Icon";
 import { projectsApi } from "@/features/projects/services/projectsApi";
+import { SiteReimportSection } from "../SiteReimportSection";
 import { toast } from "@/store/toast";
 import { ApiError } from "@/lib/api";
 import type { ProjectSettings } from "@/types";
@@ -25,6 +27,8 @@ interface SiteSettingsModalProps {
   onClose: () => void;
   projectId: string;
   initialSettings?: ProjectSettings | null;
+  /** Adresse du site actuel du client, lue dans le brief. */
+  initialSiteUrl?: string;
   onSaved?: () => void;
 }
 
@@ -110,6 +114,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
   onClose,
   projectId,
   initialSettings = null,
+  initialSiteUrl = "",
   onSaved,
 }) => {
   const [contactEmail, setContactEmail] = useState("");
@@ -521,6 +526,27 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Site actuel du client */}
+          <div className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionIcon}>
+                <Icon icon={Globe} size="sm" />
+              </div>
+              <div>
+                <div className={styles.sectionTitle}>Votre site actuel</div>
+                <div className={styles.sectionDesc}>
+                  Reprenez vos vraies photos, prestations, coordonnées et avis
+                  depuis votre site existant.
+                </div>
+              </div>
+            </div>
+            <SiteReimportSection
+              projectId={projectId}
+              initialUrl={initialSiteUrl}
+              onImported={onSaved}
+            />
           </div>
 
           <div className={styles.tip}>
