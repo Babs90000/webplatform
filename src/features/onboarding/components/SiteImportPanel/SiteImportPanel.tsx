@@ -28,7 +28,8 @@ import {
 interface SiteImportPanelProps {
   url: string;
   answers: Record<string, unknown>;
-  onApply: (next: Record<string, unknown>) => void;
+  /** Réponses complétées + liste des champs remplis depuis le site. */
+  onApply: (next: Record<string, unknown>, filled: string[]) => void;
 }
 
 const isProbablyUrl = (value: string): boolean =>
@@ -85,7 +86,7 @@ export const SiteImportPanel: React.FC<SiteImportPanelProps> = ({
   const apply = () => {
     if (!result) return;
     const next = applySiteImport(answers, result.answers, result.site_import);
-    onApply(next.answers);
+    onApply(next.answers, next.filled);
     setFilled(next.filled);
   };
 

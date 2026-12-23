@@ -62,6 +62,7 @@ describe("SiteImportPanel", () => {
     expect(next.business_name).toBe("Martin & Fils");
     expect(next.contact_phone).toBe("04 78 12 34 56");
     expect(next.site_import).toEqual(response.site_import);
+    expect(onApply.mock.calls[0][1]).toEqual(["contact_phone", "location"]);
     expect(screen.getByText(/Repris : téléphone, ville/)).toBeInTheDocument();
   });
 

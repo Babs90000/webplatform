@@ -30,6 +30,8 @@ export interface OnboardingQuestion {
     question_id: string;
     value: string | string[];
   };
+  /** Questions consécutives du même groupe : affichées ensemble sur un seul écran. */
+  group?: { id: string; title: string; subtitle?: string };
 }
 
 export interface OnboardingStartResponse {
