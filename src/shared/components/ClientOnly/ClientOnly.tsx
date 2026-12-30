@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useSyncExternalStore } from "react";
+
+const noSubscription = (): (() => void) => () => {};
 
 interface ClientOnlyProps {
   children: React.ReactNode;
@@ -10,11 +12,7 @@ export const ClientOnly: React.FC<ClientOnlyProps> = ({
   children,
   fallback = null,
 }) => {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
 
   if (!mounted) {
     return <>{fallback}</>;

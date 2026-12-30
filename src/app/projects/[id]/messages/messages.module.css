@@ -1,0 +1,25 @@
+.main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-md) var(--space-3xl);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-text-primary);
+}
+
+.title {
+  margin-bottom: var(--space-lg);
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}

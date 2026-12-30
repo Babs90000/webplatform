@@ -61,22 +61,6 @@ export const useEarlyCommitment = () => {
   });
 };
 
-export const useExportCheckout = (projectId: string) => {
-  return useMutation({
-    mutationFn: async () => {
-      const estimate = await billingApi.estimateExport(projectId);
-      const checkout = await billingApi.createExportCheckout(
-        projectId,
-        estimate.export_id,
-      );
-      return { estimate, checkout };
-    },
-    onSuccess: ({ checkout }) => redirectToPaymentUrl(checkout.checkout_url),
-    onError: (error) =>
-      handleBillingError(error, "Impossible de lancer le paiement export"),
-  });
-};
-
 export const useRefreshBilling = () => {
   const queryClient = useQueryClient();
   return () =>

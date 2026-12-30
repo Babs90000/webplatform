@@ -8,14 +8,14 @@ type E2EFixtures = {
 };
 
 export const test = base.extend<E2EFixtures>({
-  authedPage: async ({ page, baseURL }, use) => {
+  authedPage: async ({ page, baseURL }, provide) => {
     await injectE2ESession(page, baseURL);
 
     if (isMockMode()) {
       await setupApiMocks(page);
     }
 
-    await use(page);
+    await provide(page);
   },
 });
 

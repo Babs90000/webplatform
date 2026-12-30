@@ -1,19 +1,14 @@
 "use client";
 
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import styles from "./LivePreview.module.css";
-import { LoadingDots } from "@/shared/components/LoadingDots";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Undo2 } from "lucide-react";
+import { Icon } from "@/shared/components/Icon";
 import { LoadingPanel } from "@/shared/components/LoadingPanel";
-import { injectVisualEditor, type VisualMovePosition } from "../../lib/visualEditor";
-import { CreativeCommitteeStrip } from "../CreativeCommitteeStrip";
+import type { CustomPreviewPreset } from "../../lib/customPreviewPresets";
 import type { ReviewExpertScores } from "../../lib/creativeCommittee";
+import { hasSiteNavigation } from "../../lib/navPreviewOffer";
+import { pageName } from "../../lib/pageNames";
+import { findSitePage, listSitePages, type PreviewFile } from "../../lib/previewDocument";
 import {
   computeDeviceScale,
   isDevicePreview,
@@ -22,65 +17,67 @@ import {
   type PreviewViewport,
   type PreviewZoomMode,
 } from "../../lib/previewViewport";
-import type { CustomPreviewPreset } from "../../lib/customPreviewPresets";
+import type { VisualEdit } from "../../lib/visualEditor";
+import type { StudioJob } from "../../store/studioStore";
+import { CreativeCommitteeStrip } from "../CreativeCommitteeStrip";
+import { JobCancelButton, JobStatusBar, jobView } from "../JobStatusBar";
+import { SitePreviewFrame, type PreviewEditRequest } from "../SitePreviewFrame";
 import { markStudioShortcutsSeen } from "../StudioShortcutsModal";
+import styles from "./LivePreview.module.css";
 
 interface LivePreviewProps {
-  html: string;
-  isLoading?: boolean;
-  loadingMessage?: string;
-  progressPercent?: number;
-  progressDone?: string[];
-  progressPending?: string[];
-  committeeReviewActive?: boolean;
+  files: PreviewFile[];
+  page: string;
+  reloadKey?: number;
+  job?: StudioJob | null;
   expertScores?: ReviewExpertScores | null;
   editable?: boolean;
+  canUndo?: boolean;
   previewViewport?: PreviewViewport;
   customPreset?: CustomPreviewPreset | null;
   previewZoom?: PreviewZoomMode;
+  onUndo?: () => void;
+  onCancelJob?: () => void;
   onPreviewZoomChange?: (zoom: PreviewZoomMode) => void;
   onOpenShortcuts?: () => void;
   onOpenViewportMenu?: () => void;
-  onNavigate?: (path: string) => void;
-  onEditText?: (path: string, value: string) => void;
-  onEditImageRequest?: (path: string, current?: string) => void;
-  onEditBgRequest?: (path: string) => void;
-  onMoveElement?: (
-    fromPath: string,
-    toPath: string,
-    position: VisualMovePosition,
-  ) => void;
+  onPageChange: (path: string) => void;
+  onEdit?: (edit: VisualEdit) => boolean;
+  onEditRequest?: (request: PreviewEditRequest) => void;
+  /** Demande à l'IA de réparer un script en erreur sur une page. */
+  onFixError?: (page: string, message: string) => void;
 }
 
 const LivePreviewComponent: React.FC<LivePreviewProps> = ({
-  html,
-  isLoading = false,
-  loadingMessage = "Génération en cours…",
-  progressPercent = 0,
-  progressDone = [],
-  progressPending = [],
-  committeeReviewActive = false,
+  files,
+  page,
+  reloadKey = 0,
+  job = null,
   expertScores = null,
   editable = false,
+  canUndo = false,
   previewViewport = "full",
   customPreset = null,
   previewZoom = "fit",
+  onUndo,
+  onCancelJob,
   onPreviewZoomChange,
   onOpenShortcuts,
   onOpenViewportMenu,
-  onNavigate,
-  onEditText,
-  onEditImageRequest,
-  onEditBgRequest,
-  onMoveElement,
+  onPageChange,
+  onEdit,
+  onEditRequest,
+  onFixError,
 }) => {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameWrapRef = useRef<HTMLDivElement>(null);
-  const appliedSrcRef = useRef("");
-  const [displayHtml, setDisplayHtml] = useState(html);
-  const lastPushRef = useRef(0);
-  const pendingHtmlRef = useRef(html);
-  const [showShortcutsHint, setShowShortcutsHint] = useState(false);
+  const [showShortcutsHint, setShowShortcutsHint] = useState(
+    () => typeof window !== "undefined" && !sessionStorage.getItem(STUDIO_SHORTCUTS_SEEN_KEY),
+  );
+  const [scriptError, setScriptError] = useState<{
+    files: PreviewFile[];
+    page: string;
+    message: string;
+  } | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   const devicePreview = isDevicePreview(previewViewport);
@@ -88,195 +85,89 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
     () => resolveViewportConfig(previewViewport, customPreset),
     [previewViewport, customPreset],
   );
+  const pages = useMemo(() => listSitePages(files), [files]);
+  const currentPage = findSitePage(files, page)?.path ?? null;
+  const showNavMobileHint = useMemo(
+    () => previewViewport === "full" && hasSiteNavigation(files),
+    [previewViewport, files],
+  );
 
   useEffect(() => {
-    if (typeof sessionStorage === "undefined") return;
-    if (!sessionStorage.getItem(STUDIO_SHORTCUTS_SEEN_KEY)) {
-      setShowShortcutsHint(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const el = frameWrapRef.current;
-    if (!el) return;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
+    const element = frameWrapRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
       if (entry) setContainerWidth(entry.contentRect.width);
     });
-    observer.observe(el);
-    setContainerWidth(el.clientWidth);
+    observer.observe(element);
+    setContainerWidth(element.clientWidth);
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    pendingHtmlRef.current = html;
-    if (html === displayHtml) return;
-
-    const now = Date.now();
-    const delay = isLoading ? 1200 : 500;
-
-    const push = (): void => {
-      const next = pendingHtmlRef.current;
-      if (next === displayHtml) return;
-      setDisplayHtml(next);
-      lastPushRef.current = Date.now();
-    };
-
-    if (now - lastPushRef.current >= delay) {
-      push();
-      return;
-    }
-
-    const timer = window.setTimeout(push, delay);
-    return () => window.clearTimeout(timer);
-  }, [html, isLoading, displayHtml]);
-
-  const previewSrc = useMemo(
-    () => (editable ? injectVisualEditor(displayHtml) : displayHtml),
-    [editable, displayHtml],
-  );
-
-  useEffect(() => {
-    const frame = iframeRef.current;
-    if (!frame || !previewSrc) return;
-    // On compare au srcdoc réellement appliqué sur l'élément (et non à une ref) :
-    // un changement de viewport remonte une nouvelle iframe vide qu'il faut réhydrater.
-    if (frame.srcdoc === previewSrc) return;
-    appliedSrcRef.current = previewSrc;
-    frame.srcdoc = previewSrc;
-    frame.onload = () => {
-      try {
-        frame.contentWindow?.dispatchEvent(new Event("resize"));
-      } catch {
-        /* sandbox */
-      }
-    };
-  }, [previewSrc, devicePreview, previewViewport]);
-
-  const handleMessage = useCallback(
-    (event: MessageEvent) => {
-      // L'iframe utilise srcdoc → son origin est "null" (spec HTML5).
-      // On accepte uniquement "null" (srcdoc) ou notre propre origin.
-      if (event.origin !== "null" && event.origin !== window.location.origin) return;
-
-      const data = event.data;
-      if (typeof data !== "object" || data === null) return;
-
-      if (data.type === "wp-preview-navigate" && typeof data.path === "string") {
-        onNavigate?.(data.path);
-      } else if (
-        data.type === "wp-edit-text" &&
-        typeof data.path === "string" &&
-        typeof data.value === "string"
-      ) {
-        onEditText?.(data.path, data.value);
-      } else if (
-        data.type === "wp-edit-image-request" &&
-        typeof data.path === "string"
-      ) {
-        onEditImageRequest?.(
-          data.path,
-          typeof data.current === "string" ? data.current : undefined,
-        );
-      } else if (
-        data.type === "wp-edit-bg-request" &&
-        typeof data.path === "string"
-      ) {
-        onEditBgRequest?.(data.path);
-      } else if (
-        data.type === "wp-edit-move" &&
-        typeof data.fromPath === "string" &&
-        typeof data.toPath === "string" &&
-        (data.position === "before" ||
-          data.position === "after" ||
-          data.position === "append")
-      ) {
-        onMoveElement?.(data.fromPath, data.toPath, data.position);
-      }
-    },
-    [onNavigate, onEditText, onEditImageRequest, onEditBgRequest, onMoveElement],
-  );
-
-  useEffect(() => {
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [handleMessage]);
-
-  const handleDismissHint = useCallback(() => {
+  const dismissHint = (): void => {
     markStudioShortcutsSeen();
     setShowShortcutsHint(false);
-  }, []);
+  };
 
-  const handleOpenShortcutsFromHint = useCallback(() => {
-    markStudioShortcutsSeen();
-    setShowShortcutsHint(false);
-    onOpenShortcuts?.();
-  }, [onOpenShortcuts]);
-
-  const deviceScale = useMemo(() => {
-    if (!devicePreview || !viewportConfig.width) return 1;
-    return computeDeviceScale(containerWidth, viewportConfig.width, previewZoom);
-  }, [containerWidth, devicePreview, viewportConfig.width, previewZoom]);
-
+  const deviceScale =
+    devicePreview && viewportConfig.width
+      ? computeDeviceScale(containerWidth, viewportConfig.width, previewZoom)
+      : 1;
   const scalePercent = Math.round(deviceScale * 100);
-
-  const deviceVarsStyle = viewportConfig.width
-    ? ({
-        "--preview-device-width": `${viewportConfig.width}px`,
-        "--preview-device-height": `${viewportConfig.height}px`,
-        "--preview-device-scale": String(deviceScale),
-      } as React.CSSProperties)
-    : undefined;
-
-  useEffect(() => {
-    const frame = iframeRef.current;
-    if (!frame?.contentWindow) return;
-    try {
-      frame.contentWindow.dispatchEvent(new Event("resize"));
-    } catch {
-      /* sandbox */
-    }
-  }, [previewViewport, customPreset, deviceScale]);
-
   const isDesktopFrame = viewportConfig.category === "desktop";
   const isPhoneFrame = devicePreview && viewportConfig.width < 500;
-
   const deviceFrameClass = isDesktopFrame
     ? styles.deviceFrameDesktop
     : isPhoneFrame
       ? ""
       : styles.deviceFrameTablet;
 
-  const showPlaceholder = !displayHtml && !isLoading;
-  const displayPercent = isLoading ? Math.max(progressPercent, 8) : 0;
-  const committeeFooter =
-    committeeReviewActive || expertScores ? (
-      <CreativeCommitteeStrip
-        scores={expertScores}
-        active={committeeReviewActive && !expertScores}
-        showLabel={false}
-      />
-    ) : null;
-
-  const showNavMobileHint =
-    previewViewport === "full" &&
-    /nav-toggle|#nav-menu|\.nav-menu|hamburger|mobile-menu/i.test(displayHtml);
-
-  const handleZoomFit = (): void => onPreviewZoomChange?.("fit");
-  const handleZoom100 = (): void => onPreviewZoomChange?.(100);
-  const handleZoomStep = (delta: number): void => {
-    const base =
-      previewZoom === "fit" ? scalePercent : previewZoom;
-    const next = Math.min(150, Math.max(25, base + delta));
-    onPreviewZoomChange?.(next);
+  const zoomBy = (delta: number): void => {
+    const base = previewZoom === "fit" ? scalePercent : previewZoom;
+    onPreviewZoomChange?.(Math.min(150, Math.max(25, base + delta)));
   };
+
+  const frame = (key: string, title: string, className: string): React.ReactNode => (
+    <SitePreviewFrame
+      key={key}
+      files={files}
+      page={page}
+      title={title}
+      className={className}
+      reloadKey={reloadKey}
+      editable={editable && !job}
+      onPageChange={onPageChange}
+      onEdit={onEdit}
+      onEditRequest={onEditRequest}
+      onScriptError={(message) => setScriptError({ files, page, message })}
+      testId="studio-preview-iframe"
+    />
+  );
+
+  /** Oubliée dès que le site ou la page change. */
+  const currentError =
+    !job && scriptError?.files === files && scriptError.page === page ? scriptError : null;
+  const firstWriting = job !== null && currentPage === null;
+  const view = job ? jobView(job) : null;
 
   return (
     <div className={styles.container}>
       <div className={styles.toolbar}>
-        <span className={styles.label}>Aperçu live</span>
-        {devicePreview && viewportConfig && (
+        <span className={styles.label}>Aperçu</span>
+        {pages.length > 1 && (
+          <select
+            className={styles.pageSelect}
+            value={currentPage ?? ""}
+            onChange={(event) => onPageChange(event.target.value)}
+            aria-label="Page affichée"
+          >
+            {pages.map((path) => (
+              <option key={path} value={path}>
+                {pageName(path)}
+              </option>
+            ))}
+          </select>
+        )}
+        {devicePreview && (
           <button
             type="button"
             className={styles.viewportBadge}
@@ -292,7 +183,7 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
             <button
               type="button"
               className={`${styles.zoomBtn} ${previewZoom === "fit" ? styles.zoomBtnActive : ""}`}
-              onClick={handleZoomFit}
+              onClick={() => onPreviewZoomChange("fit")}
               title="Ajuster au panneau"
             >
               Ajuster
@@ -300,7 +191,7 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
             <button
               type="button"
               className={styles.zoomBtn}
-              onClick={() => handleZoomStep(-10)}
+              onClick={() => zoomBy(-10)}
               aria-label="Zoom arrière"
             >
               −
@@ -308,14 +199,14 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
             <button
               type="button"
               className={`${styles.zoomBtn} ${previewZoom === 100 ? styles.zoomBtnActive : ""}`}
-              onClick={handleZoom100}
+              onClick={() => onPreviewZoomChange(100)}
             >
               100%
             </button>
             <button
               type="button"
               className={styles.zoomBtn}
-              onClick={() => handleZoomStep(10)}
+              onClick={() => zoomBy(10)}
               aria-label="Zoom avant"
             >
               +
@@ -323,115 +214,119 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
           </div>
         )}
         <div className={styles.toolbarEnd}>
-        {showNavMobileHint && onOpenViewportMenu && (
-          <button
-            type="button"
-            className={styles.navMobileHint}
-            onClick={onOpenViewportMenu}
-            title="Tester le menu burger en mode mobile ou tablette"
-          >
-            Menu : <kbd>2</kbd>/<kbd>3</kbd>
-          </button>
-        )}
-        {editable && (
-          <span className={styles.editBadge}>Édition visuelle active</span>
-        )}
-        {showShortcutsHint && (
-          <button
-            type="button"
-            className={styles.shortcutsHint}
-            onClick={handleOpenShortcutsFromHint}
-          >
-            <kbd className={styles.hintKey}>1-5</kbd> tailles
-            · <kbd className={styles.hintKey}>M</kbd> cycle
-            · <kbd className={styles.hintKey}>C</kbd> code
-            · <kbd className={styles.hintKey}>?</kbd> guide
-            <span
-              className={styles.hintDismiss}
-              onClick={(event) => {
-                event.stopPropagation();
-                handleDismissHint();
-              }}
-              aria-label="Masquer"
+          {canUndo && onUndo && (
+            <button type="button" className={styles.undoBtn} onClick={onUndo}>
+              <Icon icon={Undo2} size="xs" />
+              Annuler la retouche
+            </button>
+          )}
+          {currentError && currentPage && onFixError && (
+            <button
+              type="button"
+              className={styles.errorBtn}
+              onClick={() => onFixError(currentPage, currentError.message)}
+              title={currentError.message}
             >
-              ×
+              Un script échoue sur cette page · Corriger
+            </button>
+          )}
+          {showNavMobileHint && onOpenViewportMenu && (
+            <button
+              type="button"
+              className={styles.navMobileHint}
+              onClick={onOpenViewportMenu}
+              title="Tester le menu en mode mobile ou tablette"
+            >
+              Menu : <kbd>2</kbd>/<kbd>3</kbd>
+            </button>
+          )}
+          {editable && <span className={styles.editBadge}>Édition visuelle active</span>}
+          {showShortcutsHint && (
+            <span className={styles.shortcutsHint}>
+              <button
+                type="button"
+                className={styles.hintOpen}
+                onClick={() => {
+                  dismissHint();
+                  onOpenShortcuts?.();
+                }}
+              >
+                <kbd className={styles.hintKey}>1-5</kbd> tailles ·{" "}
+                <kbd className={styles.hintKey}>C</kbd> code ·{" "}
+                <kbd className={styles.hintKey}>?</kbd> guide
+              </button>
+              <button
+                type="button"
+                className={styles.hintDismiss}
+                onClick={dismissHint}
+                aria-label="Masquer les raccourcis"
+              >
+                ×
+              </button>
             </span>
-          </button>
-        )}
-        {isLoading && (
-          <span className={styles.loadingBadge}>
-            <LoadingDots size="sm" label={loadingMessage} />
-            <span>{displayPercent}% — {loadingMessage}</span>
-          </span>
-        )}
+          )}
         </div>
       </div>
       <div
         ref={frameWrapRef}
         className={`${styles.frameWrap} ${devicePreview ? styles.frameWrapDevice : ""}`}
       >
-        {showPlaceholder ? (
-          <div className={styles.placeholder}>
-            L&apos;aperçu apparaîtra après la génération
-          </div>
-        ) : (
-          <>
-            {displayHtml &&
-              (devicePreview && viewportConfig.width ? (
-                <div
-                  className={`${styles.deviceScaler} ${
-                    isDesktopFrame ? styles.deviceScalerDesktop : ""
-                  }`}
-                  style={deviceVarsStyle}
-                >
-                  <div className={`${styles.deviceFrame} ${deviceFrameClass}`}>
-                    <div className={styles.deviceChrome}>
-                      {isPhoneFrame ? (
-                        <span className={styles.deviceNotch} />
-                      ) : (
-                        <span className={styles.deviceDots} aria-hidden="true" />
-                      )}
-                      <span className={styles.deviceLabel}>
-                        {viewportConfig.width} × {viewportConfig.height}
-                      </span>
-                    </div>
-                    <iframe
-                      key={`device-${previewViewport}`}
-                      ref={iframeRef}
-                      title={`Aperçu ${viewportConfig.label}`}
-                      className={styles.frameDevice}
-                      data-testid="studio-preview-iframe"
-                      sandbox="allow-scripts allow-same-origin"
-                    />
-                  </div>
+        {!job && !currentPage && (
+          <div className={styles.placeholder}>L&apos;aperçu apparaîtra après la génération</div>
+        )}
+        {currentPage &&
+          (devicePreview && viewportConfig.width ? (
+            <div
+              className={`${styles.deviceScaler} ${isDesktopFrame ? styles.deviceScalerDesktop : ""}`}
+              style={
+                {
+                  "--preview-device-width": `${viewportConfig.width}px`,
+                  "--preview-device-height": `${viewportConfig.height}px`,
+                  "--preview-device-scale": String(deviceScale),
+                } as React.CSSProperties
+              }
+            >
+              <div className={`${styles.deviceFrame} ${deviceFrameClass}`}>
+                <div className={styles.deviceChrome}>
+                  <span
+                    className={isPhoneFrame ? styles.deviceNotch : styles.deviceDots}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.deviceLabel}>
+                    {viewportConfig.width} × {viewportConfig.height}
+                  </span>
                 </div>
-              ) : (
-                <iframe
-                  key="full"
-                  ref={iframeRef}
-                  title="Aperçu du site"
-                  className={styles.frame}
-                  data-testid="studio-preview-iframe"
-                  sandbox="allow-scripts allow-same-origin"
-                />
-              ))}
-            {isLoading && (
-              <div
-                className={`${styles.overlay} ${devicePreview ? styles.overlayDevice : ""}`}
-              >
-                <LoadingPanel
-                  variant="preview"
-                  message={loadingMessage}
-                  percent={displayPercent}
-                  completedSteps={progressDone}
-                  remainingSteps={progressPending}
-                  footer={committeeFooter}
-                />
+                {frame(
+                  `device-${previewViewport}`,
+                  `Aperçu ${viewportConfig.label}`,
+                  styles.frameDevice,
+                )}
               </div>
-            )}
-          </>
+            </div>
+          ) : (
+            frame("full", "Aperçu du site", styles.frame)
+          ))}
+        {firstWriting && view && (
+          <div className={styles.overlay}>
+            <LoadingPanel
+              variant="preview"
+              message={view.message}
+              percent={view.percent}
+              completedSteps={view.done}
+              remainingSteps={view.pending}
+              footer={
+                <div className={styles.overlayFooter}>
+                  {view.reviewing && (
+                    <CreativeCommitteeStrip scores={expertScores} active showLabel={false} />
+                  )}
+                  <JobCancelButton job={job} onCancel={onCancelJob} />
+                </div>
+              }
+            />
+          </div>
         )}
       </div>
+      {job && !firstWriting && <JobStatusBar job={job} onCancel={onCancelJob} />}
     </div>
   );
 };

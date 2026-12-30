@@ -29,10 +29,6 @@ export const LoadingProgress: React.FC<LoadingProgressProps> = ({
     <div
       className={`${styles.root} wp-loading-animate`}
       role="status"
-      aria-live="polite"
-      aria-valuenow={clamped}
-      aria-valuemin={0}
-      aria-valuemax={100}
     >
       <div className={styles.percentRow}>
         <div>
@@ -42,7 +38,14 @@ export const LoadingProgress: React.FC<LoadingProgressProps> = ({
         <LoadingDots size="lg" label={message ?? "Chargement"} />
       </div>
 
-      <div className={styles.barTrack}>
+      <div
+        className={styles.barTrack}
+        role="progressbar"
+        aria-label="Progression"
+        aria-valuenow={clamped}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
         <div className={styles.barFill} style={{ width: `${clamped}%` }} />
         <div className={styles.barGlow} aria-hidden="true" />
       </div>

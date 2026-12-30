@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { onboardingApi } from "../services/onboardingApi";
 import { toast } from "@/store/toast";
-import { ApiError } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 
 export const useOnboardingSession = (sessionId: string) => {
   return useQuery({
@@ -14,11 +14,7 @@ export const useOnboardingSession = (sessionId: string) => {
 export const useStartOnboarding = () => {
   return useMutation({
     mutationFn: (projectId?: string) => onboardingApi.start(projectId),
-    onError: (error) => {
-      const message =
-        error instanceof ApiError ? error.message : "Failed to start onboarding";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Le questionnaire n'a pas pu démarrer. Réessayez.")),
   });
 };
 
@@ -31,20 +27,14 @@ export const useSubmitBaseAnswers = () => {
       answers,
     }: {
       sessionId: string;
-      answers: Record<string, any>;
+      answers: Record<string, unknown>;
     }) => onboardingApi.submitBaseAnswers(sessionId, answers),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["onboarding-session", variables.sessionId],
       });
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Failed to submit primary answers";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Vos réponses n'ont pas été enregistrées. Réessayez.")),
   });
 };
 
@@ -57,20 +47,14 @@ export const useSubmitDynamicAnswers = () => {
       answers,
     }: {
       sessionId: string;
-      answers: Record<string, any>;
+      answers: Record<string, unknown>;
     }) => onboardingApi.submitDynamicAnswers(sessionId, answers),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["onboarding-session", variables.sessionId],
       });
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Failed to submit dynamic answers";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Vos réponses n'ont pas été enregistrées. Réessayez.")),
   });
 };
 
@@ -85,13 +69,9 @@ export const useGenerateSite = () => {
       sessionId: string;
       projectId: string;
     }) => onboardingApi.generateSite(sessionId, projectId),
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError ? error.message : "Failed to generate website";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "La création du site n'a pas pu démarrer. Réessayez.")),
   });
 };

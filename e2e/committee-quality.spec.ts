@@ -39,7 +39,7 @@ test.describe("Comité créatif — garde-fous E2E", () => {
   test("preview alignée sur les 6 experts du comité", async ({ authedPage: page }) => {
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     await expect(frame.locator("h1").first()).toBeVisible({ timeout: 30_000 });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import styles from "./BlockPropertiesPanel.module.css";
 import { useBlocks, useUpdateBlock } from "../../hooks/useBlocks";
 import { useEditorStore } from "@/store/editor";
@@ -26,12 +26,15 @@ export const BlockPropertiesPanel: React.FC<BlockPropertiesPanelProps> = ({ page
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Resync quand le bloc sélectionné change OU est modifié à l'extérieur
-  // (ex : mutations Koala Codeur) — via updated_at, pas en phase de render.
-  useEffect(() => {
+  // (ex : mutations Koala Codeur).
+  const version = `${selectedBlock?.id ?? ""}|${selectedBlock?.updated_at ?? ""}`;
+  const [shownVersion, setShownVersion] = useState("");
+  if (version !== shownVersion) {
+    setShownVersion(version);
     setLocalProps(selectedBlock?.props ? { ...selectedBlock.props } : {});
     setAbVariant(selectedBlock?.ab_variant ?? "");
     setSaveSuccess(false);
-  }, [selectedBlock?.id, selectedBlock?.updated_at]);
+  }
 
   const saveProperties = useDebouncedCallback((newProps: Record<string, unknown>) => {
     if (!selectedBlock) return;

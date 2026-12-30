@@ -1,31 +1,9 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/auth";
-import { LoadingScreen } from "@/shared/components/LoadingScreen";
+import type { Metadata } from "next";
 import { LandingPage } from "@/features/marketing/components/LandingPage";
 
-const HomePage: React.FC = () => {
-  const router = useRouter();
-  const { token, isHydrated } = useAuthStore();
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    if (token) {
-      router.replace("/dashboard");
-    }
-  }, [token, isHydrated, router]);
-
-  if (!isHydrated) {
-    return <LoadingScreen message="Initialisation…" />;
-  }
-
-  if (token) {
-    return <LoadingScreen message="Redirection vers le tableau de bord…" />;
-  }
-
-  return <LandingPage />;
-};
+/** Rendue côté serveur pour Google ; `proxy.ts` envoie un client connecté à ses sites. */
+const HomePage: React.FC = () => <LandingPage />;
 
 export default HomePage;

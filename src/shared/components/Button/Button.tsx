@@ -42,7 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...rest}
     >
       {isLoading && <LoadingDots size="sm" label="Action en cours" />}
-      <span>{children}</span>
+      <span className={styles.content}>{children}</span>
     </button>
   );
 };

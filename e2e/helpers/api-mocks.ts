@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Frame, Page, Route } from "@playwright/test";
 import { MOCK_API_ORIGIN } from "./constants";
 import { E2E_ONBOARDING_SESSION_ID } from "./auth";
 import { getTargetProjectId } from "./e2e-mode";
@@ -237,8 +237,11 @@ export const gotoStudio = async (page: Page): Promise<void> => {
   await page.getByTestId("studio-layout").waitFor({ state: "visible", timeout: 30_000 });
 };
 
-export const getPreviewFrame = (page: Page) =>
-  page.getByTestId("studio-preview-iframe").contentFrame();
+/** Cadre de l'aperçu : un vrai `Frame`, pour pouvoir aussi y exécuter du code. */
+export const getPreviewFrame = async (page: Page): Promise<Frame | null> => {
+  const iframe = await page.getByTestId("studio-preview-iframe").elementHandle();
+  return (await iframe?.contentFrame()) ?? null;
+};
 
 export const isMobileOrTabletProject = (projectName: string): boolean =>
   projectName === "mobile" || projectName === "tablet";

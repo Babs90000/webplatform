@@ -6,7 +6,7 @@ export interface BlockMutation {
   action: "add" | "update" | "delete";
   block_id?: string;
   type?: string;
-  props?: any;
+  props?: Record<string, unknown>;
   order_index?: number;
 }
 
@@ -14,7 +14,7 @@ export interface HermesChatRequest {
   project_id: string;
   page_id: string;
   messages: ChatMessage[];
-  current_blocks: any[];
+  current_blocks: unknown[];
 }
 
 export interface HermesChatResponse {

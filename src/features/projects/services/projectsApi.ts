@@ -1,6 +1,13 @@
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import type { Project, CreateProjectBody, UpdateProjectBody, ProjectSmtpSettingsInput } from "@/types";
+import type { SiteImport } from "@/features/onboarding/services/onboardingApi";
+
+export interface ReimportSiteResponse {
+  site_import: SiteImport;
+  /** Champs du brief complétés depuis le site (ceux que le client avait laissés vides). */
+  filled: string[];
+}
 
 const getToken = () => useAuthStore.getState().token || undefined;
 
@@ -77,6 +84,15 @@ export const projectsApi = {
       getToken(),
     );
     return res.project;
+  },
+
+  /** Relit le site actuel du client et reconstruit le brief (les réponses du client priment). */
+  reimportSite: async (id: string, url?: string): Promise<ReimportSiteResponse> => {
+    return api.post<ReimportSiteResponse>(
+      `/projects/${id}/site-import`,
+      url ? { url } : {},
+      getToken(),
+    );
   },
 
   testSmtp: async (

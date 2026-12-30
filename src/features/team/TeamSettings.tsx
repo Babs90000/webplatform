@@ -1,192 +1,189 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import styles from "./TeamSettings.module.css";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { errorMessage } from "@/lib/api";
 import { AppNavbar } from "@/shared/components/AppNavbar";
-import { Input } from "@/shared/components/Input";
 import { Button } from "@/shared/components/Button";
+import { CopyButton } from "@/shared/components/CopyButton";
+import { ErrorMessage } from "@/shared/components/ErrorMessage";
+import { Input } from "@/shared/components/Input";
 import { LoadingPanel } from "@/shared/components/LoadingPanel";
 import { useZodForm } from "@/shared/hooks/useZodForm";
-import { ApiError } from "@/lib/api";
 import { toast } from "@/store/toast";
-import { useAuth } from "@/features/auth/hooks/useAuth";
-import {
-  teamApi,
-  type TeamMember,
-} from "./services/teamApi";
+import { teamApi, type TeamMember, type TeamRole } from "./services/teamApi";
+import styles from "./TeamSettings.module.css";
 
 const inviteSchema = z.object({
-  email: z.string().min(1, "Email requis").email("Email invalide"),
+  email: z.string().min(1, "Indiquez une adresse e-mail.").email("Cette adresse e-mail n'est pas valable."),
 });
 
 type InviteFormData = z.infer<typeof inviteSchema>;
 
+const MEMBERS_KEY = ["team-members"] as const;
+
+const ROLES: Record<TeamRole, string> = {
+  owner: "Propriétaire",
+  member: "Membre",
+};
+
+/** L'invitation est faite, mais son destinataire n'a pas reçu d'e-mail. */
+interface PendingInvite {
+  email: string;
+  link: string | null;
+}
+
 export const TeamSettings: React.FC = () => {
   const { user } = useAuth();
-  const [members, setMembers] = useState<TeamMember[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [inviting, setInviting] = useState(false);
-  const [removingId, setRemovingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const form = useZodForm({ schema: inviteSchema, defaultValues: { email: "" } });
+  const { errors } = form.formState;
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useZodForm({
-    schema: inviteSchema,
-    defaultValues: { email: "" },
+  const members = useQuery({ queryKey: MEMBERS_KEY, queryFn: teamApi.listMembers });
+  const list = members.data?.members ?? [];
+  const isOwner = list.some((member) => member.user_id === user?.id && member.role === "owner");
+  const reload = () => queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+
+  const invite = useMutation({
+    mutationFn: ({ email }: InviteFormData) => teamApi.invite(email),
+    onMutate: () => setPendingInvite(null),
+    onSuccess: (result, { email }) => {
+      form.reset();
+      if (result.email_sent) toast.success(`Invitation envoyée à ${email}.`);
+      else setPendingInvite({ email, link: result.invite_link ?? null });
+      return reload();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Invitation impossible. Réessayez.")),
   });
 
-  const loadMembers = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      const res = await teamApi.listMembers();
-      setMembers(res.members);
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : "Impossible de charger l'équipe.";
-      setLoadError(message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadMembers();
-  }, [loadMembers]);
-
-  const onInvite = async (data: InviteFormData): Promise<void> => {
-    setInviting(true);
-    try {
-      await teamApi.invite(data.email, "member");
-      toast.success("Invitation envoyée");
-      reset();
-      await loadMembers();
-    } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Invitation impossible.";
-      toast.error(message);
-    } finally {
-      setInviting(false);
-    }
-  };
-
-  const onRemove = async (member: TeamMember): Promise<void> => {
-    if (member.user_id === user?.id) {
-      toast.error("Vous ne pouvez pas vous retirer vous-même.");
-      return;
-    }
-    if (!window.confirm(`Retirer ${member.email} de l'équipe ?`)) return;
-
-    setRemovingId(member.user_id);
-    try {
-      await teamApi.removeMember(member.user_id);
-      toast.success("Membre retiré");
-      await loadMembers();
-    } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Suppression impossible.";
-      toast.error(message);
-    } finally {
-      setRemovingId(null);
-    }
-  };
+  const remove = useMutation({
+    mutationFn: (member: TeamMember) => teamApi.removeMember(member.user_id),
+    onSuccess: (_result, member) => {
+      toast.success(`${member.email} n'a plus accès à vos sites.`);
+      return reload();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Retrait impossible. Réessayez.")),
+    onSettled: () => setConfirmingId(null),
+  });
 
   return (
     <div className={styles.page} data-testid="team-settings-page">
       <AppNavbar />
-      <div className={styles.container}>
+      <main className={styles.container}>
         <Link href="/settings" className={styles.back}>
           ← Paramètres
         </Link>
         <h1 className={styles.title}>Équipe</h1>
         <p className={styles.subtitle}>
-          Gérez les membres de votre espace de travail.
+          Les personnes invitées peuvent modifier et publier tous vos sites. L&apos;abonnement et
+          l&apos;équipe restent gérés par le propriétaire.
         </p>
 
-        <section className={styles.card} aria-labelledby="invite-heading">
-          <h2 id="invite-heading" className={styles.cardTitle}>
-            Inviter un membre
-          </h2>
-          <form
-            onSubmit={handleSubmit(onInvite)}
-            className={styles.inviteForm}
-            noValidate
-          >
-            <div className={styles.inviteField}>
-              <Input
-                label="Email"
-                type="email"
-                placeholder="collegue@entreprise.com"
-                autoComplete="email"
-                aria-invalid={!!errors.email}
-                {...register("email")}
-              />
-              {errors.email && (
-                <span className={styles.fieldError} role="alert">
-                  {errors.email.message}
-                </span>
-              )}
-            </div>
-            <Button type="submit" size="sm" isLoading={inviting}>
-              Inviter
-            </Button>
-          </form>
-        </section>
+        {isOwner && (
+          <section className={styles.card} aria-labelledby="invite-heading">
+            <h2 id="invite-heading" className={styles.cardTitle}>
+              Inviter une personne
+            </h2>
+            <form
+              onSubmit={form.handleSubmit((data) => invite.mutate(data))}
+              className={styles.inviteForm}
+              noValidate
+            >
+              <div className={styles.inviteField}>
+                <Input
+                  label="Adresse e-mail"
+                  type="email"
+                  placeholder="collegue@entreprise.fr"
+                  autoComplete="off"
+                  error={errors.email?.message}
+                  {...form.register("email")}
+                />
+              </div>
+              <Button type="submit" size="sm" isLoading={invite.isPending}>
+                Inviter
+              </Button>
+            </form>
+            {pendingInvite && (
+              <div className={styles.pending} role="status">
+                <p>
+                  {pendingInvite.link
+                    ? `L'e-mail n'a pas pu partir. Envoyez vous-même ce lien à ${pendingInvite.email} : il lui permet de choisir son mot de passe.`
+                    : `${pendingInvite.email} a maintenant accès à vos sites, mais l'e-mail n'a pas pu partir. Prévenez cette personne : elle se connecte avec son compte habituel.`}
+                </p>
+                {pendingInvite.link && (
+                  <div className={styles.linkRow}>
+                    <code>{pendingInvite.link}</code>
+                    <CopyButton value={pendingInvite.link} what="le lien d'invitation" />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         <section className={styles.card} aria-labelledby="members-heading">
           <h2 id="members-heading" className={styles.cardTitle}>
             Membres
           </h2>
-
-          {isLoading && (
-            <LoadingPanel variant="inline" message="Chargement des membres…" />
+          {members.isLoading && (
+            <LoadingPanel variant="inline" message="Chargement de l'équipe…" />
           )}
-
-          {loadError && (
-            <p className={styles.error}>
-              {loadError}{" "}
-              <button type="button" className={styles.back} onClick={() => void loadMembers()}>
-                Réessayer
-              </button>
-            </p>
+          {members.error && list.length === 0 && (
+            <ErrorMessage
+              message={errorMessage(members.error, "L'équipe ne se charge pas. Réessayez.")}
+              onRetry={() => void members.refetch()}
+            />
           )}
-
-          {!isLoading && !loadError && members.length === 0 && (
-            <p className={styles.empty}>Aucun membre pour le moment.</p>
-          )}
-
-          {!isLoading && !loadError && members.length > 0 && (
-            <ul className={styles.memberList}>
-              {members.map((member) => (
+          <ul className={styles.memberList}>
+            {list.map((member) => {
+              const removing = remove.isPending && remove.variables?.user_id === member.user_id;
+              const isSelf = member.user_id === user?.id;
+              return (
                 <li key={member.user_id} className={styles.memberRow}>
                   <div className={styles.memberInfo}>
                     <div className={styles.memberEmail}>{member.email}</div>
-                    <div className={styles.memberRole}>{member.role}</div>
+                    <div className={styles.memberRole}>
+                      {ROLES[member.role] ?? member.role}
+                      {isSelf && " · vous"}
+                    </div>
                   </div>
-                  {member.user_id !== user?.id && member.role !== "owner" && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void onRemove(member)}
-                      disabled={removingId === member.user_id}
-                    >
-                      {removingId === member.user_id ? "…" : "Retirer"}
-                    </Button>
-                  )}
+                  {isOwner && !isSelf && member.role !== "owner" &&
+                    (confirmingId === member.user_id ? (
+                      <div className={styles.confirm}>
+                        <Button variant="ghost" size="sm" onClick={() => setConfirmingId(null)}>
+                          Annuler
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={removing}
+                          onClick={() => remove.mutate(member)}
+                          ariaLabel={`Confirmer le retrait de ${member.email}`}
+                        >
+                          Retirer l&apos;accès
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmingId(member.user_id)}
+                        ariaLabel={`Retirer ${member.email}`}
+                      >
+                        Retirer
+                      </Button>
+                    ))}
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
         </section>
-      </div>
+      </main>
     </div>
   );
 };

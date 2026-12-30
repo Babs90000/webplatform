@@ -12,7 +12,7 @@ test.describe("Accessibilité — site généré (iframe studio)", () => {
   test("aucune violation serious/critical dans l’aperçu", async ({ authedPage: page }) => {
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     await expectPrimaryHeadingVisible(frame, getSiteExpectations());
@@ -27,7 +27,7 @@ test.describe("Accessibilité — site généré (iframe studio)", () => {
 
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     const expectations = getSiteExpectations();

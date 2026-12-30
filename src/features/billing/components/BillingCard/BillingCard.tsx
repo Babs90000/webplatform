@@ -35,6 +35,7 @@ const formatDate = (iso: string | null): string | null => {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Europe/Paris",
   });
 };
 
@@ -127,12 +128,12 @@ export const BillingCard: React.FC = () => {
 
       {!isLoading && !error && (
         <div className={styles.actions}>
-          {!isSubscribed && (
+          {!isSubscribed && status !== "past_due" && (
             <Button
               size="sm"
               onClick={() => checkout.mutate()}
               disabled={isBusy}
-              title="12 €/mois après la période d'essai"
+              title={trialDays > 0 ? "12 €/mois après la période d'essai" : "12 €/mois"}
             >
               {checkout.isPending ? "Redirection…" : "S'abonner"}
             </Button>
@@ -161,7 +162,7 @@ export const BillingCard: React.FC = () => {
           )}
           {status === "past_due" && (
             <Button size="sm" onClick={() => portal.mutate()} disabled={isBusy}>
-              {portal.isPending ? "Ouverture…" : "Paiement"}
+              {portal.isPending ? "Ouverture…" : "Mettre à jour le paiement"}
             </Button>
           )}
         </div>

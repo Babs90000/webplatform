@@ -37,7 +37,7 @@
 .subtitle {
   margin: 4px 0 var(--space-xl);
   font-size: 0.8125rem;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .card {
@@ -96,25 +96,35 @@
 
 .memberRole {
   font-size: 0.75rem;
-  color: var(--color-text-tertiary);
-  text-transform: capitalize;
+  color: var(--color-text-secondary);
 }
 
-.error {
-  @apply text-sm;
-  color: var(--color-accent-danger);
-  margin: 0 0 var(--space-md);
-}
-
-.fieldError {
-  display: block;
-  margin-top: var(--space-xs);
-  font-size: 0.8125rem;
-  color: var(--color-accent-danger);
-}
-
-.empty {
-  margin: 0;
+.pending {
+  margin-top: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
-  color: var(--color-text-tertiary);
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.linkRow code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-xs);
 }

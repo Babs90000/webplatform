@@ -2,192 +2,213 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, CircleHelp, MoreHorizontal } from "lucide-react";
-import { LoadingDots } from "@/shared/components/LoadingDots";
-import { Icon } from "@/shared/components/Icon";
 import Link from "next/link";
-import styles from "./StudioToolbar.module.css";
-import { Button } from "@/shared/components/Button";
-import { toast } from "@/store/toast";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CircleHelp, MoreHorizontal } from "lucide-react";
+import { errorMessage } from "@/lib/api";
 import { AI_ASSISTANT_NAME } from "@/lib/branding";
-import { getExportZipUrl } from "../../services/codegenApi";
-import { getAuthToken } from "@/lib/authToken";
-import { useExportCheckout } from "@/features/billing/hooks/useBilling";
-import { CreativeCommitteeStrip } from "../CreativeCommitteeStrip";
-import { PreviewViewportMenu } from "../PreviewViewportMenu";
-import { QualityModeToggle, type QualityMode } from "../QualityModeToggle";
-import type { ReviewExpertScores } from "../../lib/creativeCommittee";
-import type { PreviewViewport } from "../../lib/previewViewport";
+import { Button } from "@/shared/components/Button";
+import { Icon } from "@/shared/components/Icon";
+import { LoadingDots } from "@/shared/components/LoadingDots";
+import { toast } from "@/store/toast";
 import type { CustomPreviewPreset } from "../../lib/customPreviewPresets";
+import type { PreviewViewport } from "../../lib/previewViewport";
+import { fetchSiteZip } from "../../services/codegenApi";
+import type { StudioJob } from "../../store/studioStore";
+import { jobView } from "../JobStatusBar";
+import { PreviewViewportMenu } from "../PreviewViewportMenu";
+import styles from "./StudioToolbar.module.css";
 
 interface StudioToolbarProps {
   projectId: string;
   projectName: string;
+  job: StudioJob | null;
+  /** Résultat du dernier travail. */
   statusMessage: string;
-  isBusy: boolean;
-  qualityMode: QualityMode;
-  onQualityModeChange: (mode: QualityMode) => void;
-  onGenerate: () => void;
-  onRefreshPreview: () => void;
   hasFiles: boolean;
+  isPublished: boolean;
+  unreadMessages: number;
   visualEditMode: boolean;
-  onToggleVisualEdit: () => void;
   codeVisible: boolean;
-  onToggleCode: () => void;
   previewFocus: boolean;
-  onTogglePreviewFocus: () => void;
   previewViewport: PreviewViewport;
   viewportMenuOpen: boolean;
-  customPresets?: CustomPreviewPreset[];
-  activeCustomPresetId?: string | null;
+  customPresets: CustomPreviewPreset[];
+  activeCustomPresetId: string | null;
+  onToggleVisualEdit: () => void;
+  onToggleCode: () => void;
+  onTogglePreviewFocus: () => void;
   onSelectPreviewViewport: (viewport: PreviewViewport) => void;
-  onSelectCustomPreset?: (preset: CustomPreviewPreset) => void;
-  onOpenCustomViewportModal?: () => void;
+  onSelectCustomPreset: (preset: CustomPreviewPreset) => void;
+  onOpenCustomViewportModal: () => void;
   onViewportMenuOpenChange: (open: boolean) => void;
-  onOpenShortcuts: () => void;
+  onRefreshPreview: () => void;
+  onAudit: () => void;
+  onOpenGenerate: () => void;
+  onOpenHistory: () => void;
   onOpenSettings: () => void;
+  onOpenShortcuts: () => void;
   onOpenPublish: () => void;
-  onAuditQuality: () => void;
-  committeeReviewActive?: boolean;
-  expertScores?: ReviewExpertScores | null;
+  onOpenLegal: () => void;
 }
+
+const downloadZip = async (projectId: string, projectName: string): Promise<void> => {
+  try {
+    const url = URL.createObjectURL(await fetchSiteZip(projectId));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${projectName.replace(/\s+/g, "-").toLowerCase()}.zip`;
+    link.click();
+    // Le navigateur lit l'adresse après le clic : la retirer aussitôt annule parfois l'envoi.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    toast.error(errorMessage(err, "Téléchargement impossible. Réessayez."));
+  }
+};
+
+interface MenuAction {
+  label: string;
+  onSelect: () => void;
+  disabled?: boolean;
+}
+
+/** Actions moins fréquentes, dans un menu. */
+const MoreMenu: React.FC<{ actions: MenuAction[] }> = ({ actions }) => {
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const close = useCallback(() => setPosition(null), []);
+
+  const toggle = (): void => {
+    const box = buttonRef.current?.getBoundingClientRect();
+    setPosition(position || !box ? null : { top: box.bottom + 6, left: Math.max(8, box.right - 220) });
+  };
+
+  useEffect(() => {
+    if (!position) return;
+    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    const onPointer = (event: MouseEvent): void => {
+      const target = event.target as Node;
+      if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target)) close();
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        close();
+      }
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    // Un clic dans l'aperçu isolé ne remonte pas jusqu'ici : il fait perdre le focus.
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [position, close]);
+
+  return (
+    <div ref={buttonRef}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={toggle}
+        ariaLabel="Plus d'actions"
+        aria-haspopup="menu"
+        aria-expanded={position !== null}
+      >
+        <Icon icon={MoreHorizontal} size="sm" />
+      </Button>
+      {position &&
+        createPortal(
+          <div ref={menuRef} className={styles.moreMenu} style={position} role="menu">
+            {actions.map(({ label, onSelect, disabled }) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                className={styles.moreItem}
+                disabled={disabled}
+                onClick={() => {
+                  close();
+                  onSelect();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+};
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   projectId,
   projectName,
+  job,
   statusMessage,
-  isBusy,
-  qualityMode,
-  onQualityModeChange,
-  onGenerate,
-  onRefreshPreview,
   hasFiles,
+  isPublished,
+  unreadMessages,
   visualEditMode,
-  onToggleVisualEdit,
   codeVisible,
-  onToggleCode,
   previewFocus,
-  onTogglePreviewFocus,
   previewViewport,
   viewportMenuOpen,
-  customPresets = [],
-  activeCustomPresetId = null,
+  customPresets,
+  activeCustomPresetId,
+  onToggleVisualEdit,
+  onToggleCode,
+  onTogglePreviewFocus,
   onSelectPreviewViewport,
   onSelectCustomPreset,
   onOpenCustomViewportModal,
   onViewportMenuOpenChange,
-  onOpenShortcuts,
+  onRefreshPreview,
+  onAudit,
+  onOpenGenerate,
+  onOpenHistory,
   onOpenSettings,
+  onOpenShortcuts,
   onOpenPublish,
-  onAuditQuality,
-  committeeReviewActive = false,
-  expertScores = null,
+  onOpenLegal,
 }) => {
-  const exportCheckout = useExportCheckout(projectId);
-  const moreRef = useRef<HTMLDivElement>(null);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [morePos, setMorePos] = useState({ top: 0, left: 0 });
+  const router = useRouter();
+  const isBusy = job !== null;
+  const status = job ? jobView(job).message : statusMessage;
 
-  const handleExport = async () => {
-    try {
-      const token = getAuthToken();
-      const res = await fetch(getExportZipUrl(projectId), {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) {
-        toast.error("Échec de l'export ZIP. Réessayez.");
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${projectName.replace(/\s+/g, "-").toLowerCase()}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Impossible de contacter le serveur pour l'export.");
-    }
-  };
-
-  const updateMorePosition = useCallback(() => {
-    const el = moreRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setMorePos({ top: rect.bottom + 6, left: rect.right - 200 });
-  }, []);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    updateMorePosition();
-    const onDocClick = (event: MouseEvent): void => {
-      const target = event.target as Node;
-      if (moreRef.current?.contains(target)) return;
-      if (moreMenuRef.current?.contains(target)) return;
-      setMoreOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [moreOpen, updateMorePosition]);
-
-  const moreMenu =
-    moreOpen && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            ref={moreMenuRef}
-            className={styles.moreMenu}
-            style={{ top: morePos.top, left: morePos.left }}
-            role="menu"
-          >
-            <button type="button" className={styles.moreItem} onClick={() => { onToggleVisualEdit(); setMoreOpen(false); }} disabled={!hasFiles}>
-              {visualEditMode ? "Terminer l'édition" : "Édition visuelle"}
-            </button>
-            <button type="button" className={styles.moreItem} onClick={() => { void onRefreshPreview(); setMoreOpen(false); }} disabled={!hasFiles}>
-              Actualiser l&apos;aperçu
-            </button>
-            <button type="button" className={styles.moreItem} onClick={() => { onOpenSettings(); setMoreOpen(false); }} disabled={!hasFiles}>
-              Paramètres
-            </button>
-            <button type="button" className={styles.moreItem} onClick={() => { void onAuditQuality(); setMoreOpen(false); }} disabled={!hasFiles || isBusy}>
-              Auditer la qualité
-            </button>
-            <button type="button" className={styles.moreItem} onClick={() => { void exportCheckout.mutate(); setMoreOpen(false); }} disabled={!hasFiles || exportCheckout.isPending}>
-              {exportCheckout.isPending ? "Redirection…" : "Acheter l'export"}
-            </button>
-            <button type="button" className={styles.moreItem} onClick={() => { void handleExport(); setMoreOpen(false); }} disabled={!hasFiles}>
-              Export ZIP (dev)
-            </button>
-          </div>,
-          document.body,
-        )
-      : null;
+  const moreActions: MenuAction[] = [
+    { label: codeVisible ? "Masquer le code" : "Afficher le code", onSelect: onToggleCode, disabled: previewFocus },
+    { label: "Actualiser l'aperçu", onSelect: onRefreshPreview },
+    {
+      label: "Aperçu en plein écran",
+      onSelect: () => window.open(`/projects/${projectId}/preview`, "_blank", "noopener"),
+    },
+    { label: "Faire relire par six experts", onSelect: onAudit, disabled: isBusy },
+    { label: "Régénérer tout le site", onSelect: onOpenGenerate, disabled: isBusy },
+    { label: "Télécharger le site (ZIP)", onSelect: () => void downloadZip(projectId, projectName) },
+    { label: "Visites du site", onSelect: () => router.push(`/projects/${projectId}/stats`) },
+    { label: "Mentions légales", onSelect: onOpenLegal, disabled: isBusy },
+    { label: "Paramètres du site", onSelect: onOpenSettings },
+  ];
 
   return (
     <header className={styles.toolbar}>
       <div className={styles.left}>
-        <Link href="/dashboard" aria-label="Retour au tableau de bord">
-          <Button variant="ghost" size="sm" ariaLabel="Retour au tableau de bord">
-            <Icon icon={ArrowLeft} size="sm" />
-          </Button>
+        <Link href="/dashboard" className={styles.back} aria-label="Retour au tableau de bord">
+          <Icon icon={ArrowLeft} size="sm" />
         </Link>
         <div className={styles.projectInfo}>
           <span className={styles.projectName}>{projectName}</span>
-          <span
-            className={`${styles.statusRow} ${isBusy ? styles.statusActive : ""}`}
-          >
-            {isBusy && <LoadingDots size="sm" label={statusMessage || "En cours"} />}
-            <span className={styles.status}>
-              {statusMessage || (isBusy ? "Traitement en cours…" : "Studio prêt")}
-            </span>
+          <span className={`${styles.statusRow} ${isBusy ? styles.statusActive : ""}`}>
+            {isBusy && <LoadingDots size="sm" label={status} />}
+            <span className={styles.status}>{status || "Studio prêt"}</span>
           </span>
-          {(committeeReviewActive || expertScores) && (
-            <CreativeCommitteeStrip
-              scores={expertScores}
-              active={committeeReviewActive && !expertScores}
-              align="start"
-            />
-          )}
         </div>
       </div>
 
@@ -201,98 +222,60 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         >
           <Icon icon={CircleHelp} size="sm" />
         </Button>
-
-        <PreviewViewportMenu
-          value={previewViewport}
-          onChange={onSelectPreviewViewport}
-          customPresets={customPresets}
-          activeCustomPresetId={activeCustomPresetId}
-          onSelectCustomPreset={onSelectCustomPreset}
-          onOpenCustomModal={onOpenCustomViewportModal}
-          disabled={!hasFiles}
-          open={viewportMenuOpen}
-          onOpenChange={onViewportMenuOpenChange}
-        />
-
-        <Button
-          variant={previewFocus ? "primary" : "secondary"}
-          size="sm"
-          onClick={onTogglePreviewFocus}
-          disabled={!hasFiles}
-          title="Aperçu seul (F)"
-        >
-          {previewFocus ? "Quitter aperçu seul" : "Aperçu seul"}
-        </Button>
-
-        <div className={styles.primaryActions}>
-          <QualityModeToggle
-            value={qualityMode}
-            onChange={onQualityModeChange}
-            disabled={isBusy}
-          />
-          <Button
-            variant={codeVisible ? "primary" : "secondary"}
-            size="sm"
-            onClick={onToggleCode}
-            disabled={!hasFiles || previewFocus}
-            title={previewFocus ? undefined : "Afficher le code (C)"}
-          >
-            {codeVisible ? "Masquer le code" : "Afficher le code"}
+        {hasFiles && (
+          <>
+            <PreviewViewportMenu
+              value={previewViewport}
+              onChange={onSelectPreviewViewport}
+              customPresets={customPresets}
+              activeCustomPresetId={activeCustomPresetId}
+              onSelectCustomPreset={onSelectCustomPreset}
+              onOpenCustomModal={onOpenCustomViewportModal}
+              open={viewportMenuOpen}
+              onOpenChange={onViewportMenuOpenChange}
+            />
+            <Button
+              variant={previewFocus ? "primary" : "secondary"}
+              size="sm"
+              onClick={onTogglePreviewFocus}
+              title="Aperçu seul (F)"
+              className={styles.hideNarrow}
+            >
+              {previewFocus ? "Quitter l'aperçu seul" : "Aperçu seul"}
+            </Button>
+            <Button
+              variant={visualEditMode ? "primary" : "secondary"}
+              size="sm"
+              onClick={onToggleVisualEdit}
+              disabled={isBusy}
+              title={isBusy ? "Possible à la fin du travail en cours" : undefined}
+            >
+              {visualEditMode ? "Terminer l'édition" : "Édition visuelle"}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onOpenHistory}>
+              Historique
+            </Button>
+            <Link
+              href={`/projects/${projectId}/messages`}
+              className={styles.messages}
+              aria-label={
+                unreadMessages > 0 ? `Messages, ${unreadMessages} non lus` : "Messages reçus"
+              }
+            >
+              Messages
+              {unreadMessages > 0 && <span className={styles.badge}>{unreadMessages}</span>}
+            </Link>
+            <MoreMenu actions={moreActions} />
+            <Button variant="cta" size="sm" onClick={onOpenPublish}>
+              {isPublished ? "Publication" : "Publier"}
+            </Button>
+          </>
+        )}
+        {!hasFiles && (
+          <Button size="sm" onClick={onOpenGenerate} disabled={isBusy}>
+            Générer avec {AI_ASSISTANT_NAME}
           </Button>
-          <Button
-            variant={visualEditMode ? "primary" : "secondary"}
-            size="sm"
-            onClick={onToggleVisualEdit}
-            disabled={!hasFiles}
-            className={styles.hideNarrow}
-          >
-            {visualEditMode ? "Terminer l'édition" : "Édition visuelle"}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onRefreshPreview} disabled={!hasFiles} className={styles.hideNarrow}>
-            Actualiser l&apos;aperçu
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onOpenSettings} disabled={!hasFiles} className={styles.hideNarrow}>
-            Paramètres
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onAuditQuality} disabled={!hasFiles || isBusy} className={styles.hideNarrow}>
-            Auditer la qualité
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onOpenPublish} disabled={!hasFiles || isBusy}>
-            Publier
-          </Button>
-          <Button variant="primary" size="sm" onClick={onGenerate} disabled={isBusy}>
-            {hasFiles ? "Régénérer" : `Générer avec ${AI_ASSISTANT_NAME}`}
-          </Button>
-          <Link href={`/projects/${projectId}/preview`} target="_blank" className={styles.hideNarrow}>
-            <Button variant="secondary" size="sm">Plein écran</Button>
-          </Link>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void exportCheckout.mutate()}
-            disabled={!hasFiles || exportCheckout.isPending}
-            className={styles.hideWide}
-          >
-            {exportCheckout.isPending ? "Redirection…" : "Acheter l'export"}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => void handleExport()} disabled={!hasFiles} className={styles.hideWide}>
-            Export ZIP
-          </Button>
-        </div>
-
-        <div className={styles.moreWrap} ref={moreRef}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setMoreOpen((o) => !o)}
-            ariaLabel="Plus d'actions"
-            className={styles.showNarrow}
-          >
-            <Icon icon={MoreHorizontal} size="sm" />
-            Plus
-          </Button>
-        </div>
-        {moreMenu}
+        )}
       </div>
     </header>
   );

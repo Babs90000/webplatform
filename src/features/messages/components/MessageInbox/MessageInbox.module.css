@@ -1,0 +1,132 @@
+.list {
+  margin-bottom: var(--space-lg);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  list-style: none;
+  overflow: hidden;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border-primary);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  align-items: baseline;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-md);
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summary:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: -2px;
+}
+
+.name,
+.excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unread .name,
+.unread .excerpt {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.unread .name::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-accent-primary);
+}
+
+.date {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}
+
+.detail {
+  padding: 0 var(--space-md) var(--space-md);
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.contact a {
+  color: var(--color-text-accent);
+}
+
+.text {
+  max-width: 70ch;
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.reply {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-primary);
+  color: white;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.reply:hover {
+  background: var(--color-accent-primary-hover);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem var(--space-sm);
+  }
+
+  .excerpt {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

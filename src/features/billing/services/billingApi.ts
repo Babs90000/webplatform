@@ -29,32 +29,6 @@ export interface CheckoutResponse {
   session_id: string;
 }
 
-export interface ExportEstimateResponse {
-  export_id: string;
-  complexity: string;
-  price_eur: number;
-  price_display: string;
-  breakdown: {
-    pages: number;
-    blocks: number;
-    custom_blocks: number;
-    has_form: boolean;
-    has_gallery: boolean;
-  };
-}
-
-export interface ExportStatusResponse {
-  export: {
-    id: string;
-    status: "pending" | "processing" | "ready" | "expired" | "error";
-    complexity: string | null;
-    price_eur: number;
-    public_url: string | null;
-    expires_at: string | null;
-    created_at: string;
-  };
-}
-
 const token = (): string | undefined => getAuthToken() ?? undefined;
 
 export const billingApi = {
@@ -69,26 +43,6 @@ export const billingApi = {
 
   applyEarlyCommitment: (): Promise<BillingStatusResponse> =>
     api.post<BillingStatusResponse>("/billing/early-commitment", {}, token()),
-
-  estimateExport: (projectId: string): Promise<ExportEstimateResponse> =>
-    api.post<ExportEstimateResponse>(
-      `/projects/${projectId}/exports/estimate`,
-      {},
-      token(),
-    ),
-
-  createExportCheckout: (
-    projectId: string,
-    exportId: string,
-  ): Promise<CheckoutResponse> =>
-    api.post<CheckoutResponse>(
-      `/projects/${projectId}/exports/${exportId}/checkout`,
-      {},
-      token(),
-    ),
-
-  getExportStatus: (exportId: string): Promise<ExportStatusResponse> =>
-    api.get<ExportStatusResponse>(`/exports/${exportId}`, token()),
 };
 
 /** Redirection vers Checkout / Portail (PSP-agnostique côté front) */

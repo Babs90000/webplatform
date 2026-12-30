@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useEffectEvent, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import styles from "./Modal.module.css";
@@ -26,6 +26,8 @@ export const Modal: React.FC<ModalProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  // Souvent recréé par le parent : sans cela, le focus quitterait le champ en cours de saisie.
+  const close = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,7 +45,7 @@ export const Modal: React.FC<ModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        close();
         return;
       }
       if (e.key !== "Tab") return;
@@ -76,7 +78,7 @@ export const Modal: React.FC<ModalProps> = ({
       document.body.style.overflow = "unset";
       previouslyFocused.current?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleOverlayClick = (e: React.MouseEvent) => {
     if (e.target === overlayRef.current) {

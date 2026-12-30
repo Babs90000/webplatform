@@ -228,3 +228,69 @@
   gap: var(--space-sm);
   margin-top: 4px;
 }
+
+/* --- Médiathèque du projet (vraies photos du site actuel en premier) --- */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.libraryHint {
+  font-size: 0.8125rem;
+  color: var(--color-text-tertiary);
+}
+
+.libraryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  max-height: 188px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.libraryItem {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--color-bg-tertiary);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.libraryItem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.libraryItem:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-border-accent);
+}
+
+.libraryItem:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.librarySelected {
+  border-color: var(--color-accent-primary);
+}
+
+.libraryBadge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: rgba(16, 185, 129, 0.9);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 600;
+}

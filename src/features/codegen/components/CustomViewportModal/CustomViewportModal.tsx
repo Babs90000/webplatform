@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Trash2 } from "lucide-react";
 import styles from "./CustomViewportModal.module.css";
 import { Button } from "@/shared/components/Button";
@@ -23,8 +23,11 @@ interface CustomViewportModalProps {
   onDelete: (id: string) => void;
 }
 
-export const CustomViewportModal: React.FC<CustomViewportModalProps> = ({
-  isOpen,
+/** Démontée à la fermeture : le formulaire repart de zéro. */
+export const CustomViewportModal: React.FC<CustomViewportModalProps> = (props) =>
+  props.isOpen ? <CustomViewportDialog {...props} /> : null;
+
+const CustomViewportDialog: React.FC<CustomViewportModalProps> = ({
   presets,
   onClose,
   onApply,
@@ -35,16 +38,6 @@ export const CustomViewportModal: React.FC<CustomViewportModalProps> = ({
   const [width, setWidth] = useState("390");
   const [height, setHeight] = useState("844");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setLabel("");
-    setWidth("390");
-    setHeight("844");
-    setError(null);
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   const parseAndValidate = (): CustomPreviewPreset | null => {
     const w = Number.parseInt(width, 10);

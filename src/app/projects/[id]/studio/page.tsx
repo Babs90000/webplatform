@@ -1,125 +1,87 @@
 "use client";
 
-import React, { use, useCallback, useEffect, useMemo, useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { Suspense, use, useCallback, useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { AuthGuard } from "@/shared/components/AuthGuard";
-import { useProject } from "@/features/projects/hooks/useProjects";
-import { StudioLayout } from "@/features/codegen/components/StudioLayout";
-import { StudioToolbar } from "@/features/codegen/components/StudioToolbar";
-import { FileTree } from "@/features/codegen/components/FileTree";
-import { CodeView } from "@/features/codegen/components/CodeView";
-import { StudioPreviewPanel } from "@/features/codegen/components/StudioPreviewPanel";
 import { BuilderChat } from "@/features/codegen/components/BuilderChat";
-import { ImageReplaceModal } from "@/features/codegen/components/ImageReplaceModal";
-import { SiteSettingsModal } from "@/features/codegen/components/SiteSettingsModal";
-import { PublishModal } from "@/features/projects/components/PublishModal";
-import { StudioShortcutsModal } from "@/features/codegen/components/StudioShortcutsModal";
+import { CodeView } from "@/features/codegen/components/CodeView";
 import { CustomViewportModal } from "@/features/codegen/components/CustomViewportModal";
+import { FileTree } from "@/features/codegen/components/FileTree";
+import { GenerateModal } from "@/features/codegen/components/GenerateModal";
+import { HistoryModal } from "@/features/codegen/components/HistoryModal";
+import { ImageReplaceModal } from "@/features/codegen/components/ImageReplaceModal";
+import type { PreviewEditRequest } from "@/features/codegen/components/SitePreviewFrame";
+import { SiteSettingsModal } from "@/features/codegen/components/SiteSettingsModal";
+import { StudioLayout } from "@/features/codegen/components/StudioLayout";
+import { StudioPreviewPanel } from "@/features/codegen/components/StudioPreviewPanel";
+import { StudioShortcutsModal } from "@/features/codegen/components/StudioShortcutsModal";
+import { StudioToolbar } from "@/features/codegen/components/StudioToolbar";
+import { useAutoGenerate } from "@/features/codegen/hooks/useAutoGenerate";
 import { useCustomPreviewPresets } from "@/features/codegen/hooks/useCustomPreviewPresets";
+import { useManualEdits } from "@/features/codegen/hooks/useManualEdits";
 import { useProjectFiles } from "@/features/codegen/hooks/useProjectFiles";
-import { useCodegenStream } from "@/features/codegen/hooks/useCodegenStream";
-import { usePreviewBundle } from "@/features/codegen/hooks/usePreviewBundle";
+import { useRestoreVersion } from "@/features/codegen/hooks/useRestoreVersion";
+import { useSiteJobs } from "@/features/codegen/hooks/useSiteJobs";
 import { useStudioShortcuts } from "@/features/codegen/hooks/useStudioShortcuts";
-import { useStudioStore } from "@/features/codegen/store/studioStore";
-import { cyclePreviewViewport } from "@/features/codegen/lib/previewViewport";
-import type { PreviewViewport } from "@/features/codegen/lib/previewViewport";
+import { chosenStyle } from "@/features/codegen/lib/chosenStyle";
 import type { CustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
-import { findCustomPreviewPreset } from "@/features/codegen/lib/customPreviewPresets";
 import {
-  fetchActiveCodegenJob,
-  saveProjectFile,
+  cyclePreviewViewport,
+  type PreviewViewport,
+} from "@/features/codegen/lib/previewViewport";
+import { briefSiteUrl } from "@/features/codegen/lib/siteReimport";
+import {
+  listProjectAssets,
   uploadProjectAsset,
+  type QualityMode,
 } from "@/features/codegen/services/codegenApi";
-import {
-  getProjectStudioPath,
-} from "@/lib/projectRoutes";
-import {
-  getCachedPreviewHtml,
-  mergeFilesForPreview,
-} from "@/features/codegen/lib/previewBundleCache";
-import { applyVisualEdit, applyVisualMove, type VisualMovePosition } from "@/features/codegen/lib/visualEditor";
-import { toast } from "@/store/toast";
+import { useStudioStore, type ChatMessage } from "@/features/codegen/store/studioStore";
+import { useUnreadMessages } from "@/features/messages/hooks/useMessages";
+import { LegalModal } from "@/features/projects/components/LegalModal";
+import { PublishModal } from "@/features/projects/components/PublishModal";
+import { useProject } from "@/features/projects/hooks/useProjects";
+import { errorMessage } from "@/lib/api";
+import { AuthGuard } from "@/shared/components/AuthGuard";
+import { ErrorMessage } from "@/shared/components/ErrorMessage";
 
-interface StudioPageProps {
-  params: Promise<{ id: string }>;
-}
-
-const autoGenerateStorageKey = (projectId: string): string =>
-  `wp-studio-auto-generate-${projectId}`;
+type Dialog = "generate" | "history" | "settings" | "publish" | "shortcuts" | "viewport" | "legal";
 
 const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { data: project, refetch: refetchProject } = useProject(projectId);
-  const { data: serverFiles, refetch, isFetched: filesFetched } =
-    useProjectFiles(projectId);
-  const { generate, edit, auditQuality, isBusy, refreshPreview } = useCodegenStream(projectId);
-  const [isSaving, setIsSaving] = useState(false);
-  const [autoGenerateStarted, setAutoGenerateStarted] = useState(false);
-  const [qualityMode, setQualityMode] = useState<"fast" | "premium">("fast");
-  const qualityModeRef = React.useRef(qualityMode);
-  qualityModeRef.current = qualityMode;
-  const [styleOverride, setStyleOverride] = useState<string | undefined>();
-  React.useEffect(() => {
-    const stored = sessionStorage.getItem("wp-style-override");
-    if (stored) setStyleOverride(stored);
-  }, []);
-  const styleOverrideRef = React.useRef(styleOverride);
-  styleOverrideRef.current = styleOverride;
-  const shouldAutoGenerate = searchParams.get("generate") === "1";
+  const siteFiles = useProjectFiles(projectId);
+  const { data: unread } = useUnreadMessages();
+  const jobs = useSiteJobs(projectId);
+  const { editVisually, saveCode, undo, canUndo, isSaving } = useManualEdits(projectId);
+  const restore = useRestoreVersion(projectId);
+  const { presets: customPresets, savePreset, deletePreset } = useCustomPreviewPresets();
 
-  usePreviewBundle(projectId, isBusy);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [qualityMode, setQualityMode] = useState<QualityMode>("fast");
+  const [pendingImage, setPendingImage] = useState<PreviewEditRequest | null>(null);
+  const loadLibrary = useCallback(() => listProjectAssets(projectId), [projectId]);
+  const uploadImage = useCallback((file: File) => uploadProjectAsset(projectId, file), [projectId]);
+  const closeDialog = (): void => setDialog(null);
 
-  const {
-    files,
-    streamingPaths,
-    selectedPath,
-    previewPage,
-    statusMessage,
-    chatMessages,
-    visualEditMode,
-    codeVisible,
-    previewFocus,
-    previewViewport,
-    viewportMenuOpen,
-    activeCustomPresetId,
-    committeeReviewActive,
-    expertScores,
-    setStudioProjectId,
-    setFiles,
-    selectPath,
-    setPreviewPage,
-    setPreviewHtml,
-    upsertFile,
-    setVisualEditMode,
-    setCodeVisible,
-    setPreviewFocus,
-    setPreviewViewport,
-    setActiveCustomPresetId,
-    setViewportMenuOpen,
-  } = useStudioStore(
+  const studio = useStudioStore(
     useShallow((state) => ({
       files: state.files,
-      streamingPaths: state.streamingPaths,
+      drafts: state.drafts,
       selectedPath: state.selectedPath,
-      previewPage: state.previewPage,
-      statusMessage: state.statusMessage,
+      job: state.job,
+      queue: state.queue,
       chatMessages: state.chatMessages,
+      statusMessage: state.statusMessage,
+      expertScores: state.expertScores,
       visualEditMode: state.visualEditMode,
       codeVisible: state.codeVisible,
       previewFocus: state.previewFocus,
       previewViewport: state.previewViewport,
       viewportMenuOpen: state.viewportMenuOpen,
       activeCustomPresetId: state.activeCustomPresetId,
-      committeeReviewActive: state.committeeReviewActive,
-      expertScores: state.expertScores,
-      setStudioProjectId: state.setStudioProjectId,
       setFiles: state.setFiles,
+      setDraft: state.setDraft,
       selectPath: state.selectPath,
-      setPreviewPage: state.setPreviewPage,
-      setPreviewHtml: state.setPreviewHtml,
-      upsertFile: state.upsertFile,
+      reloadPreview: state.reloadPreview,
+      removeFromQueue: state.removeFromQueue,
       setVisualEditMode: state.setVisualEditMode,
       setCodeVisible: state.setCodeVisible,
       setPreviewFocus: state.setPreviewFocus,
@@ -128,453 +90,239 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
       setViewportMenuOpen: state.setViewportMenuOpen,
     })),
   );
-
-  const [pendingImage, setPendingImage] = useState<{
-    path: string;
-    mode: "image" | "background";
-    current?: string;
-  } | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [customViewportOpen, setCustomViewportOpen] = useState(false);
-  const { presets: customPresets, savePreset, deletePreset } =
-    useCustomPreviewPresets();
+  const { files, drafts, selectedPath, job, setFiles } = studio;
+  const hasSite = files.length > 0;
+  const savedContent = files.find((file) => file.path === selectedPath)?.content ?? "";
+  const draft = selectedPath ? drafts[selectedPath] : undefined;
 
   useEffect(() => {
-    setStudioProjectId(projectId);
-  }, [projectId, setStudioProjectId]);
+    if (siteFiles.data) setFiles(siteFiles.data);
+  }, [siteFiles.data, setFiles]);
 
+  // Un code saisi mais pas enregistré serait perdu en fermant l'onglet.
+  const hasDrafts = Object.keys(drafts).length > 0;
   useEffect(() => {
-    if (serverFiles && serverFiles.length > 0) {
-      setFiles(serverFiles);
-      // Re-sélectionne si aucun fichier choisi OU si le chemin persisté
-      // pointe vers un fichier absent (projet précédent / sessionStorage périmé).
-      const pathExists =
-        selectedPath && serverFiles.some((f) => f.path === selectedPath);
-      if (!pathExists) {
-        selectPath(serverFiles[0].path);
-      }
-    }
-  }, [serverFiles, setFiles, selectPath, selectedPath]);
+    if (!hasDrafts) return;
+    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasDrafts]);
 
-  const clearGenerateQueryParam = useCallback(() => {
-    if (!shouldAutoGenerate) return;
-    router.replace(getProjectStudioPath(projectId), { scroll: false });
-  }, [router, projectId, shouldAutoGenerate]);
+  const generate = (): void =>
+    void jobs.generate({ quality_mode: qualityMode, style_override: chosenStyle(projectId) });
 
-  useEffect(() => {
-    if (!shouldAutoGenerate || autoGenerateStarted || !project || !filesFetched) {
-      return;
-    }
+  useAutoGenerate(projectId, siteFiles.data && siteFiles.data.length > 0, generate);
 
-    void (async () => {
-      if (
-        typeof sessionStorage !== "undefined" &&
-        sessionStorage.getItem(autoGenerateStorageKey(projectId)) === "1"
-      ) {
-        clearGenerateQueryParam();
-        return;
-      }
+  const retry = ({ retry: work }: ChatMessage): void => {
+    if (work === "generate") generate();
+    else if (work === "audit") void jobs.audit();
+    else if (work) void jobs.edit({ text: work.text, image: work.image });
+  };
 
-      if (serverFiles && serverFiles.length > 0) {
-        clearGenerateQueryParam();
-        return;
-      }
-
-      try {
-        const { job } = await fetchActiveCodegenJob(projectId);
-        if (job && (job.status === "queued" || job.status === "running")) {
-          clearGenerateQueryParam();
-          return;
-        }
-      } catch {
-        // pas de job actif
-      }
-
-      setAutoGenerateStarted(true);
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.setItem(autoGenerateStorageKey(projectId), "1");
-      }
-      clearGenerateQueryParam();
-      void generate({
-        quality_mode: qualityModeRef.current,
-        style_override: styleOverrideRef.current,
-      });
-    })();
-  }, [
-    shouldAutoGenerate,
-    autoGenerateStarted,
-    project,
-    filesFetched,
-    serverFiles,
-    projectId,
-    generate,
-    clearGenerateQueryParam,
-  ]);
-
-  const selectedFile = useMemo(
-    () => files.find((f) => f.path === selectedPath) ?? null,
-    [files, selectedPath],
-  );
-
-  const selectedContent = useMemo(() => {
-    if (!selectedPath) return "";
-    return streamingPaths[selectedPath] ?? selectedFile?.content ?? "";
-  }, [selectedPath, streamingPaths, selectedFile?.content]);
-
-  const handleSaveFile = useCallback(async () => {
-    if (!selectedPath || !selectedFile) return;
-    setIsSaving(true);
-    try {
-      await saveProjectFile(projectId, selectedPath, selectedContent);
-      await refetch();
-      await refreshPreview();
-      toast.success("Fichier enregistré");
-    } catch {
-      toast.error("Échec de l'enregistrement");
-    } finally {
-      setIsSaving(false);
-    }
-  }, [selectedPath, selectedFile, selectedContent, projectId, refetch, refreshPreview]);
-
-  const handlePreviewNavigate = useCallback(
-    (path: string) => {
-      setPreviewPage(path);
-      const state = useStudioStore.getState();
-      state.flushStreamingToFiles();
-      const merged = mergeFilesForPreview(state.files, state.streamingPaths);
-      const customWidth =
-        state.previewViewport === "custom"
-          ? findCustomPreviewPreset(state.activeCustomPresetId)?.width ?? null
-          : null;
-      const html = getCachedPreviewHtml(
-        merged,
-        path,
-        projectId,
-        state.previewViewport,
-        customWidth,
-      );
-      if (html) {
-        setPreviewHtml(html);
-      } else {
-        toast.error("Page introuvable dans l'aperçu");
-      }
-    },
-    [projectId, setPreviewPage, setPreviewHtml],
-  );
-
-  const persistPageEdit = useCallback(
-    async (
-      kind: "text" | "image" | "background",
-      path: string,
-      value: string,
-      alt?: string,
-      current?: string,
-    ) => {
-      const pageFile = files.find((f) => f.path === previewPage) ?? null;
-      const pageContent = streamingPaths[previewPage] ?? pageFile?.content ?? "";
-      if (!pageContent) {
-        toast.error("Page introuvable pour l'édition");
-        return;
-      }
-
-      const updated = applyVisualEdit(pageContent, {
-        kind,
-        path,
-        value,
-        alt,
-        current,
-      });
-      if (!updated) {
-        toast.error("Élément introuvable — actualisez l'aperçu");
-        return;
-      }
-
-      upsertFile(previewPage, updated);
-      try {
-        await saveProjectFile(projectId, previewPage, updated);
-        if (kind === "image" || kind === "background") await refreshPreview();
-      } catch {
-        toast.error("Échec de l'enregistrement de la modification");
-      }
-    },
-    [files, streamingPaths, previewPage, projectId, upsertFile, refreshPreview],
-  );
-
-  const handleEditText = useCallback(
-    (path: string, value: string) => {
-      void persistPageEdit("text", path, value);
-    },
-    [persistPageEdit],
-  );
-
-  const handleMoveElement = useCallback(
-    async (
-      fromPath: string,
-      toPath: string,
-      position: VisualMovePosition,
-    ) => {
-      const pageFile = files.find((f) => f.path === previewPage) ?? null;
-      const pageContent = streamingPaths[previewPage] ?? pageFile?.content ?? "";
-      if (!pageContent) {
-        toast.error("Page introuvable pour le déplacement");
-        return;
-      }
-
-      const updated = applyVisualMove(pageContent, {
-        fromPath,
-        toPath,
-        position,
-      });
-      if (!updated) {
-        toast.error(
-          "Déplacement impossible — vérifiez le type de bloc (section vs carte) et évitez nav/footer",
-        );
-        return;
-      }
-
-      upsertFile(previewPage, updated);
-      try {
-        await saveProjectFile(projectId, previewPage, updated);
-        await refreshPreview();
-        toast.success("Bloc déplacé");
-      } catch {
-        toast.error("Échec de l'enregistrement du déplacement");
-      }
-    },
-    [files, streamingPaths, previewPage, projectId, upsertFile, refreshPreview],
-  );
-
-  const handleImageConfirm = useCallback(
-    async (url: string, alt?: string) => {
-      if (!pendingImage) return;
-      const { path, mode, current } = pendingImage;
-      setPendingImage(null);
-      await persistPageEdit(mode, path, url, alt, current);
-    },
-    [pendingImage, persistPageEdit],
-  );
-
-  const handleSelectFile = useCallback(
-    (path: string) => {
-      selectPath(path);
-      setCodeVisible(true);
-    },
-    [selectPath, setCodeVisible],
-  );
-
-  const handleCodeChange = useCallback(
-    (content: string) => {
-      if (selectedPath) upsertFile(selectedPath, content);
-    },
-    [selectedPath, upsertFile],
-  );
-
-  const handleToggleVisualEdit = useCallback(() => {
-    setVisualEditMode(!visualEditMode);
-  }, [visualEditMode, setVisualEditMode]);
-
-  const handleTogglePreviewFocus = useCallback(() => {
-    setPreviewFocus(!previewFocus);
-  }, [previewFocus, setPreviewFocus]);
-
-  const handleSelectPreviewViewport = useCallback(
-    (viewport: PreviewViewport) => {
-      setPreviewViewport(viewport);
-      if (viewport !== "full") setPreviewFocus(true);
-    },
-    [setPreviewViewport, setPreviewFocus],
-  );
-
-  const handleSelectCustomPreset = useCallback(
-    (preset: CustomPreviewPreset) => {
-      setActiveCustomPresetId(preset.id);
-      setPreviewViewport("custom");
-      setPreviewFocus(true);
-    },
-    [setActiveCustomPresetId, setPreviewViewport, setPreviewFocus],
-  );
-
-  const handleApplyCustomPreset = useCallback(
-    (preset: CustomPreviewPreset) => {
-      handleSelectCustomPreset(preset);
-    },
-    [handleSelectCustomPreset],
-  );
-
-  const handleCyclePreviewViewport = useCallback(() => {
-    const next = cyclePreviewViewport(previewViewport);
-    handleSelectPreviewViewport(next);
-  }, [previewViewport, handleSelectPreviewViewport]);
-
-  const handleSetViewportFull = useCallback(() => {
-    setPreviewViewport("full");
-  }, [setPreviewViewport]);
-
-  const handleExitPreviewFocus = useCallback(() => {
-    setPreviewFocus(false);
-  }, [setPreviewFocus]);
-
-  const handleToggleCode = useCallback(() => {
-    if (previewFocus) return;
-    setCodeVisible(!codeVisible);
-  }, [codeVisible, previewFocus, setCodeVisible]);
+  const showViewport = (viewport: PreviewViewport): void => {
+    studio.setPreviewViewport(viewport);
+    if (viewport !== "full") studio.setPreviewFocus(true);
+  };
+  const showCustomPreset = (preset: CustomPreviewPreset): void => {
+    studio.setActiveCustomPresetId(preset.id);
+    showViewport("custom");
+  };
+  const togglePreviewFocus = (): void => studio.setPreviewFocus(!studio.previewFocus);
+  const toggleCode = (): void => {
+    if (!studio.previewFocus) studio.setCodeVisible(!studio.codeVisible);
+  };
 
   useStudioShortcuts({
-    enabled: files.length > 0,
-    shortcutsOpen,
-    viewportMenuOpen,
-    previewViewport,
-    previewFocus,
-    onSelectViewport: handleSelectPreviewViewport,
-    onCycleViewport: handleCyclePreviewViewport,
-    onTogglePreviewFocus: handleTogglePreviewFocus,
-    onToggleCode: handleToggleCode,
-    onOpenHelp: () => setShortcutsOpen(true),
-    onCloseHelp: () => setShortcutsOpen(false),
-    onCloseViewportMenu: () => setViewportMenuOpen(false),
-    onSetViewportFull: handleSetViewportFull,
-    onExitPreviewFocus: handleExitPreviewFocus,
+    enabled: hasSite,
+    shortcutsOpen: dialog === "shortcuts",
+    viewportMenuOpen: studio.viewportMenuOpen,
+    previewViewport: studio.previewViewport,
+    previewFocus: studio.previewFocus,
+    onSelectViewport: showViewport,
+    onCycleViewport: () => showViewport(cyclePreviewViewport(studio.previewViewport)),
+    onTogglePreviewFocus: togglePreviewFocus,
+    onToggleCode: toggleCode,
+    onOpenHelp: () => setDialog("shortcuts"),
+    onCloseHelp: closeDialog,
+    onCloseViewportMenu: () => studio.setViewportMenuOpen(false),
+    onSetViewportFull: () => studio.setPreviewViewport("full"),
+    onExitPreviewFocus: () => studio.setPreviewFocus(false),
   });
+
+  if (siteFiles.error && !siteFiles.data) {
+    return (
+      <ErrorMessage
+        title="Site indisponible"
+        message={errorMessage(siteFiles.error, "Le site n'a pas pu être chargé.")}
+        onRetry={() => void siteFiles.refetch()}
+      />
+    );
+  }
 
   return (
     <>
-    <StudioLayout
-      showCode={codeVisible}
-      previewFocus={previewFocus}
-      toolbar={
-        <StudioToolbar
-          projectId={projectId}
-          projectName={project?.name ?? "Chargement…"}
-          statusMessage={statusMessage}
-          isBusy={isBusy}
-          qualityMode={qualityMode}
-          onQualityModeChange={setQualityMode}
-          onGenerate={() =>
-            void generate({
-              quality_mode: qualityMode,
-              style_override: styleOverrideRef.current,
-            })
+      <StudioLayout
+        showCode={studio.codeVisible}
+        previewFocus={studio.previewFocus}
+        toolbar={
+          <StudioToolbar
+            projectId={projectId}
+            projectName={project?.name ?? "Chargement…"}
+            job={job}
+            statusMessage={studio.statusMessage}
+            hasFiles={hasSite}
+            isPublished={project?.status === "published"}
+            unreadMessages={unread?.projects[projectId] ?? 0}
+            visualEditMode={studio.visualEditMode}
+            codeVisible={studio.codeVisible}
+            previewFocus={studio.previewFocus}
+            previewViewport={studio.previewViewport}
+            viewportMenuOpen={studio.viewportMenuOpen}
+            customPresets={customPresets}
+            activeCustomPresetId={studio.activeCustomPresetId}
+            onToggleVisualEdit={() => studio.setVisualEditMode(!studio.visualEditMode)}
+            onToggleCode={toggleCode}
+            onTogglePreviewFocus={togglePreviewFocus}
+            onSelectPreviewViewport={showViewport}
+            onSelectCustomPreset={showCustomPreset}
+            onOpenCustomViewportModal={() => setDialog("viewport")}
+            onViewportMenuOpenChange={studio.setViewportMenuOpen}
+            onRefreshPreview={studio.reloadPreview}
+            onAudit={() => void jobs.audit()}
+            onOpenGenerate={() => setDialog("generate")}
+            onOpenHistory={() => setDialog("history")}
+            onOpenSettings={() => setDialog("settings")}
+            onOpenShortcuts={() => setDialog("shortcuts")}
+            onOpenPublish={() => setDialog("publish")}
+            onOpenLegal={() => setDialog("legal")}
+          />
+        }
+        fileTree={
+          <FileTree
+            files={files}
+            dirtyPaths={Object.keys(drafts)}
+            selectedPath={selectedPath}
+            onSelect={(path) => {
+              studio.selectPath(path);
+              studio.setCodeVisible(true);
+            }}
+          />
+        }
+        codeView={
+          <CodeView
+            path={selectedPath}
+            content={draft ?? savedContent}
+            isDirty={draft !== undefined}
+            readOnly={job !== null}
+            isSaving={isSaving}
+            onChange={(content) => selectedPath && studio.setDraft(selectedPath, content)}
+            onSave={() => selectedPath && void saveCode(selectedPath)}
+          />
+        }
+        preview={
+          <StudioPreviewPanel
+            canUndo={canUndo && !job}
+            onUndo={() => void undo()}
+            onCancelJob={() => void jobs.cancel()}
+            onEdit={editVisually}
+            onEditRequest={setPendingImage}
+            onFixError={(path, message) =>
+              void jobs.edit({
+                text: `La page ${path} affiche une erreur JavaScript : « ${message} ». Trouve sa cause dans les scripts du site et corrige-la, sans changer l'apparence.`,
+              })
+            }
+            onOpenShortcuts={() => setDialog("shortcuts")}
+            onOpenViewportMenu={() => studio.setViewportMenuOpen(true)}
+          />
+        }
+        chat={
+          <BuilderChat
+            messages={studio.chatMessages}
+            queue={studio.queue}
+            job={job}
+            hasSite={hasSite}
+            expertScores={studio.expertScores}
+            onSend={(request) => void jobs.edit(request)}
+            onRemoveQueued={studio.removeFromQueue}
+            onSendQueue={jobs.sendNext}
+            onRetry={retry}
+            onUndo={({ undo: versionId }) => versionId && restore.mutate(versionId)}
+            onUploadImage={uploadImage}
+          />
+        }
+      />
+      <GenerateModal
+        isOpen={dialog === "generate"}
+        onClose={closeDialog}
+        hasSite={hasSite}
+        qualityMode={qualityMode}
+        onQualityModeChange={setQualityMode}
+        onConfirm={generate}
+      />
+      <HistoryModal
+        isOpen={dialog === "history"}
+        onClose={closeDialog}
+        projectId={projectId}
+        isBusy={job !== null}
+      />
+      <ImageReplaceModal
+        isOpen={pendingImage !== null}
+        onClose={() => setPendingImage(null)}
+        onConfirm={(url, alt) => {
+          if (pendingImage) {
+            editVisually({ kind: pendingImage.target, path: pendingImage.path, value: url, alt });
           }
-          onRefreshPreview={() => void refreshPreview()}
-          hasFiles={files.length > 0}
-          visualEditMode={visualEditMode}
-          onToggleVisualEdit={handleToggleVisualEdit}
-          codeVisible={codeVisible}
-          onToggleCode={handleToggleCode}
-          previewFocus={previewFocus}
-          onTogglePreviewFocus={handleTogglePreviewFocus}
-          previewViewport={previewViewport}
-          viewportMenuOpen={viewportMenuOpen}
-          customPresets={customPresets}
-          activeCustomPresetId={activeCustomPresetId}
-          onSelectPreviewViewport={handleSelectPreviewViewport}
-          onSelectCustomPreset={handleSelectCustomPreset}
-          onOpenCustomViewportModal={() => setCustomViewportOpen(true)}
-          onViewportMenuOpenChange={setViewportMenuOpen}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenPublish={() => setPublishOpen(true)}
-          onAuditQuality={() => void auditQuality()}
-          committeeReviewActive={committeeReviewActive}
-          expertScores={expertScores}
-        />
-      }
-      fileTree={
-        <FileTree
-          files={files}
-          selectedPath={selectedPath}
-          onSelect={handleSelectFile}
-        />
-      }
-      codeView={
-        <CodeView
-          path={selectedPath}
-          content={selectedContent}
-          onChange={handleCodeChange}
-          onSave={() => void handleSaveFile()}
-          isSaving={isSaving}
-        />
-      }
-      preview={
-        <StudioPreviewPanel
-          onNavigate={handlePreviewNavigate}
-          onEditText={handleEditText}
-          onEditImageRequest={(path, current) =>
-            setPendingImage({ path, mode: "image", current })
-          }
-          onEditBgRequest={(path) =>
-            setPendingImage({ path, mode: "background" })
-          }
-          onMoveElement={(fromPath, toPath, position) =>
-            void handleMoveElement(fromPath, toPath, position)
-          }
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenViewportMenu={() => setViewportMenuOpen(true)}
-        />
-      }
-      chat={
-        <BuilderChat
-          messages={chatMessages}
-          isBusy={isBusy}
-          statusMessage={statusMessage}
-          onSend={(instruction) => void edit(instruction)}
-          onUploadImage={(file) => uploadProjectAsset(projectId, file)}
-          committeeReviewActive={committeeReviewActive}
-          expertScores={expertScores}
-        />
-      }
-    />
-    <ImageReplaceModal
-      isOpen={pendingImage !== null}
-      onClose={() => setPendingImage(null)}
-      onConfirm={(url, alt) => void handleImageConfirm(url, alt)}
-      onUpload={(file) => uploadProjectAsset(projectId, file)}
-      title={
-        pendingImage?.mode === "background"
-          ? "Changer le fond"
-          : "Remplacer l'image ou le logo"
-      }
-    />
-    <SiteSettingsModal
-      isOpen={settingsOpen}
-      onClose={() => setSettingsOpen(false)}
-      projectId={projectId}
-      initialSettings={project?.settings ?? null}
-      onSaved={() => void refetchProject()}
-    />
-    <PublishModal
-      isOpen={publishOpen}
-      onClose={() => setPublishOpen(false)}
-      projectId={projectId}
-      initialSubdomain={project?.subdomain ?? project?.slug ?? ""}
-      initialCustomDomain={project?.custom_domain ?? ""}
-    />
-    <StudioShortcutsModal
-      isOpen={shortcutsOpen}
-      onClose={() => setShortcutsOpen(false)}
-    />
-    <CustomViewportModal
-      isOpen={customViewportOpen}
-      presets={customPresets}
-      onClose={() => setCustomViewportOpen(false)}
-      onApply={handleApplyCustomPreset}
-      onSave={savePreset}
-      onDelete={deletePreset}
-    />
+          setPendingImage(null);
+        }}
+        onUpload={uploadImage}
+        loadLibrary={loadLibrary}
+        title={
+          pendingImage?.target === "background" ? "Changer le fond" : "Remplacer l'image ou le logo"
+        }
+      />
+      <SiteSettingsModal
+        isOpen={dialog === "settings"}
+        onClose={closeDialog}
+        projectId={projectId}
+        initialSettings={project?.settings ?? null}
+        initialSiteUrl={briefSiteUrl(project?.brief)}
+        onSaved={() => void refetchProject()}
+      />
+      <PublishModal
+        isOpen={dialog === "publish"}
+        onClose={closeDialog}
+        projectId={projectId}
+        unsavedFiles={Object.keys(drafts).length}
+        onFix={(instruction) => {
+          closeDialog();
+          void jobs.edit({ text: instruction });
+        }}
+        onOpenLegal={() => setDialog("legal")}
+      />
+      <LegalModal isOpen={dialog === "legal"} onClose={closeDialog} projectId={projectId} />
+      <StudioShortcutsModal isOpen={dialog === "shortcuts"} onClose={closeDialog} />
+      <CustomViewportModal
+        isOpen={dialog === "viewport"}
+        presets={customPresets}
+        onClose={closeDialog}
+        onApply={showCustomPreset}
+        onSave={savePreset}
+        onDelete={deletePreset}
+      />
     </>
   );
 };
 
-const StudioPage: React.FC<StudioPageProps> = ({ params }) => {
-  const resolvedParams = use(params);
-  const projectId = resolvedParams.id;
+interface StudioPageProps {
+  params: Promise<{ id: string }>;
+}
 
+const StudioPage: React.FC<StudioPageProps> = ({ params }) => {
+  const { id } = use(params);
   return (
     <AuthGuard>
       <Suspense fallback={null}>
-        <StudioContent projectId={projectId} />
+        <StudioContent key={id} projectId={id} />
       </Suspense>
     </AuthGuard>
   );

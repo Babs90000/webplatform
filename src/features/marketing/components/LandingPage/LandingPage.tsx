@@ -59,15 +59,15 @@ const IconExport: React.FC = () => (
 );
 
 const STEPS = [
-  { num: "01", title: "Brief guidé", desc: "Répondez à quelques questions sur votre activité et vos objectifs." },
-  { num: "02", title: "Architecture IA", desc: `${AI_ASSISTANT_NAME} conçoit le plan, les pages et le design system.` },
-  { num: "03", title: "Studio & export", desc: "Affinez en chat, prévisualisez en live et exportez en ZIP." },
+  { num: "01", title: "Parlez de votre activité", desc: "Répondez à quelques questions. Vous avez déjà un site ? Donnez son adresse : vos textes, photos et coordonnées sont repris." },
+  { num: "02", title: "Votre site est écrit", desc: `${AI_ASSISTANT_NAME} prépare le plan, les pages et le style, avec vos vraies informations.` },
+  { num: "03", title: "Ajustez et publiez", desc: "Demandez une modification ou cliquez sur un texte pour le changer, puis mettez le site en ligne." },
 ] as const;
 
 const STATS = [
-  { value: "< 2 min", label: "Brief → premier aperçu" },
-  { value: "100%", label: "Code HTML/CSS/JS libre" },
-  { value: "0", label: "Dépendance build requise" },
+  { value: "12 €/mois", label: "Hébergement et domaine compris, engagement 2 mois" },
+  { value: "0", label: "Compétence technique nécessaire" },
+  { value: "100 %", label: "Du site vous appartient" },
 ] as const;
 
 export const LandingPage: React.FC = () => {
@@ -136,8 +136,8 @@ export const LandingPage: React.FC = () => {
               <span className={styles.heroAccent}> en quelques minutes</span>
             </h1>
             <p className={styles.heroSubtitle}>
-              De votre brief à des fichiers HTML, CSS et JavaScript exportables —
-              avec un studio live pour itérer par chat, sans lock-in.
+              Répondez à quelques questions, votre site est écrit pour vous. Modifiez-le en
+              discutant ou en cliquant, puis publiez-le avec votre nom de domaine.
             </p>
             <div className={styles.heroActions}>
               <Link href="/register" className={styles.ctaLink}>
@@ -154,7 +154,7 @@ export const LandingPage: React.FC = () => {
             <ul className={styles.trustList}>
               <li>Sans carte bancaire</li>
               <li>Export ZIP inclus</li>
-              <li>Hébergement libre</li>
+              <li>Sans engagement pour essayer</li>
             </ul>
           </div>
 
@@ -198,7 +198,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div className={styles.visualBadge}>
               <span className={styles.visualBadgeIcon}>✨</span>
-              Génération en streaming
+              Aperçu en direct
             </div>
           </div>
         </div>
@@ -220,33 +220,33 @@ export const LandingPage: React.FC = () => {
           <p className={styles.sectionEyebrow}>Fonctionnalités</p>
           <h2 className={styles.sectionTitle}>Tout pour lancer vite, sans compromis</h2>
           <p className={styles.sectionDesc}>
-            Un workflow pensé pour les indépendants, PME et créateurs qui veulent
-            un site crédible sans agence ni stack complexe.
+            Pour les indépendants, les artisans et les petites entreprises qui veulent un site
+            sérieux sans agence ni logiciel à apprendre.
           </p>
         </div>
         <div className={styles.featuresGrid}>
           <article className={styles.featureCard}>
             <div className={styles.featureIconWrap}><IconBrief /></div>
-            <h3 className={styles.featureTitle}>Onboarding intelligent</h3>
+            <h3 className={styles.featureTitle}>Vos vraies informations</h3>
             <p className={styles.featureDesc}>
-              Questions ciblées sur votre secteur, votre audience et votre ton.
-              Le brief alimente directement l&apos;architecte IA.
+              Votre activité, vos coordonnées, vos photos : le site part de ce que vous dites,
+              pas de textes inventés ni de faux avis.
             </p>
           </article>
           <article className={`${styles.featureCard} ${styles.featureCardHighlight}`}>
             <div className={styles.featureIconWrap}><IconStudio /></div>
-            <h3 className={styles.featureTitle}>Studio live</h3>
+            <h3 className={styles.featureTitle}>Modifiez sans rien casser</h3>
             <p className={styles.featureDesc}>
-              Arborescence de fichiers, éditeur, aperçu iframe et chat {AI_ASSISTANT_NAME}
-              — le tout synchronisé en temps réel.
+              Demandez à {AI_ASSISTANT_NAME} ou cliquez directement sur la page. Chaque version
+              est gardée : vous pouvez toujours revenir en arrière.
             </p>
           </article>
           <article className={styles.featureCard}>
             <div className={styles.featureIconWrap}><IconExport /></div>
-            <h3 className={styles.featureTitle}>Export propriétaire</h3>
+            <h3 className={styles.featureTitle}>En ligne, et à vous</h3>
             <p className={styles.featureDesc}>
-              Téléchargez un ZIP prêt à déployer sur n&apos;importe quel hébergeur
-              statique. Votre code, vos règles.
+              Publiez en un clic et recevez les messages de vos visiteurs. Vous partez ? Le site
+              complet se télécharge.
             </p>
           </article>
         </div>
@@ -272,13 +272,13 @@ export const LandingPage: React.FC = () => {
 
       <section className={styles.ctaSection}>
         <div className={styles.ctaCard}>
-          <h2 className={styles.ctaTitle}>Prêt à lancer votre site ?</h2>
+          <h2 className={styles.ctaTitle}>Prêt à lancer votre site ?</h2>
           <p className={styles.ctaDesc}>
-            Créez un compte, répondez au brief et laissez {AI_ASSISTANT_NAME}
-            générer votre première version en quelques minutes.
+            Créez un compte, répondez aux questions et découvrez la première version de votre
+            site.
           </p>
           <Link href="/register">
-            <Button size="lg" variant="cta">Créer mon compte gratuitement</Button>
+            <Button size="lg" variant="cta">Créer mon compte</Button>
           </Link>
         </div>
       </section>
@@ -296,6 +296,9 @@ export const LandingPage: React.FC = () => {
         <div className={styles.footerLinks}>
           <Link href="/login">Connexion</Link>
           <Link href="/register">Inscription</Link>
+          <Link href="/cgu">Conditions</Link>
+          <Link href="/privacy">Confidentialité</Link>
+          <Link href="/mentions-legales">Mentions légales</Link>
         </div>
       </div>
     </footer>

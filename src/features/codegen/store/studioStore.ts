@@ -1,58 +1,84 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { ArchitectPlan, ProjectFile } from "../services/codegenApi";
+import type { CodegenJobType, ProjectFile } from "../services/codegenApi";
 import type { ReviewExpertScores } from "../lib/creativeCommittee";
-import {
-  cancelStreamingFlush,
-  scheduleStreamingFlush,
-} from "./studioStreamingFlush";
+import type { JobProgress } from "../lib/jobProgress";
+import { findSitePage, listSitePages } from "../lib/previewDocument";
 import type { PreviewViewport, PreviewZoomMode } from "../lib/previewViewport";
 
-export type StudioPhase =
-  | "idle"
-  | "architect"
-  | "generating"
-  | "editing"
-  | "ready"
-  | "error";
+/** Demande du client à l'IA. */
+export interface EditRequest {
+  id: string;
+  text: string;
+  /** Image importée, à utiliser dans le site. */
+  image?: string;
+  /** Page affichée au moment de la demande. */
+  page: string;
+}
 
-interface StudioState {
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  image?: string;
+  tone?: "error" | "warning";
+  /** Travail qui n'a pas abouti : il peut être relancé. */
+  retry?: EditRequest | "generate" | "audit";
+  /** Version du site d'avant cette intervention. */
+  undo?: string;
+  /** L'abonnement est en cause : on propose d'y aller. */
+  billing?: boolean;
+}
+
+export interface StudioJob {
+  /** `null` pendant le lancement. */
+  id: string | null;
+  type: CodegenJobType;
+  progress: JobProgress;
+  /** Faux tant que le serveur ne répond plus ; le travail continue chez lui. */
+  online: boolean;
+  cancelling: boolean;
+}
+
+/** Ce qui appartient à un projet et disparaît quand on en ouvre un autre. */
+const emptyProject = {
+  files: [] as ProjectFile[],
+  /** Code modifié mais pas encore enregistré, par fichier. */
+  drafts: {} as Record<string, string>,
+  selectedPath: null as string | null,
+  previewPage: "index.html",
+  job: null as StudioJob | null,
+  /** Demandes envoyées pendant un travail : elles partent l'une après l'autre. */
+  queue: [] as EditRequest[],
+  chatMessages: [] as ChatMessage[],
+  /** Résultat du dernier travail. */
+  statusMessage: "",
+  expertScores: null as ReviewExpertScores | null,
+  visualEditMode: false,
+  previewFocus: false,
+  previewViewport: "full" as PreviewViewport,
+  previewZoom: "fit" as PreviewZoomMode,
+  viewportMenuOpen: false,
+  activeCustomPresetId: null as string | null,
+};
+
+type ProjectState = typeof emptyProject;
+
+interface StudioState extends ProjectState {
   studioProjectId: string | null;
-  files: ProjectFile[];
-  selectedPath: string | null;
-  previewPage: string;
-  previewHtml: string;
-  phase: StudioPhase;
-  statusMessage: string;
-  progressPercent: number;
-  progressDone: string[];
-  progressPending: string[];
-  plan: ArchitectPlan | null;
-  streamingPaths: Record<string, string>;
-  chatMessages: Array<{ role: "user" | "assistant"; content: string }>;
-  visualEditMode: boolean;
   codeVisible: boolean;
-  previewFocus: boolean;
-  previewViewport: PreviewViewport;
-  previewZoom: PreviewZoomMode;
-  viewportMenuOpen: boolean;
-  activeCustomPresetId: string | null;
-  committeeReviewActive: boolean;
-  expertScores: ReviewExpertScores | null;
+  /** Augmente à chaque « Actualiser l'aperçu ». */
+  previewReload: number;
 
   setStudioProjectId: (projectId: string) => void;
   setFiles: (files: ProjectFile[]) => void;
   upsertFile: (path: string, content: string) => void;
-  appendFileChunk: (path: string, chunk: string) => void;
+  setDraft: (path: string, content: string | null) => void;
   selectPath: (path: string | null) => void;
   setPreviewPage: (page: string) => void;
-  setPreviewHtml: (html: string) => void;
-  setPhase: (phase: StudioPhase) => void;
-  setStatusMessage: (msg: string) => void;
-  setProgress: (percent: number, done: string[], pending: string[]) => void;
-  setPlan: (plan: ArchitectPlan | null) => void;
-  addChatMessage: (role: "user" | "assistant", content: string) => void;
-  resetStreaming: () => void;
+  reloadPreview: () => void;
+  addChatMessage: (message: Omit<ChatMessage, "id">) => void;
+  removeFromQueue: (id: string) => void;
   setVisualEditMode: (on: boolean) => void;
   setCodeVisible: (visible: boolean) => void;
   setPreviewFocus: (on: boolean) => void;
@@ -60,162 +86,73 @@ interface StudioState {
   setActiveCustomPresetId: (id: string | null) => void;
   setPreviewZoom: (zoom: PreviewZoomMode) => void;
   setViewportMenuOpen: (open: boolean) => void;
-  setCommitteeReviewActive: (active: boolean) => void;
-  setExpertScores: (scores: ReviewExpertScores | null) => void;
-  flushStreamingToFiles: () => void;
 }
+
+let lastId = 0;
+export const nextId = (): string => `${Date.now().toString(36)}-${(lastId += 1)}`;
+
+const contentOf = (files: ProjectFile[], path: string): string | undefined =>
+  files.find((file) => file.path === path)?.content;
 
 export const useStudioStore = create<StudioState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
+      ...emptyProject,
       studioProjectId: null,
-      files: [],
-      selectedPath: null,
-      previewPage: "index.html",
-      previewHtml: "",
-      phase: "idle",
-      statusMessage: "",
-      progressPercent: 0,
-      progressDone: [],
-      progressPending: [],
-      plan: null,
-      streamingPaths: {},
-      chatMessages: [],
-      visualEditMode: false,
       codeVisible: false,
-      previewFocus: false,
-      previewViewport: "full",
-      previewZoom: "fit",
-      viewportMenuOpen: false,
-      activeCustomPresetId: null,
-      committeeReviewActive: false,
-      expertScores: null,
+      previewReload: 0,
 
-      setStudioProjectId: (projectId) => {
-        const prev = get().studioProjectId;
-        if (prev && prev !== projectId) {
-          set({
-            studioProjectId: projectId,
-            files: [],
-            selectedPath: null,
-            previewPage: "index.html",
-            previewHtml: "",
-            phase: "idle",
-            statusMessage: "",
-            progressPercent: 0,
-            progressDone: [],
-            progressPending: [],
-            plan: null,
-            streamingPaths: {},
-            chatMessages: [],
-            visualEditMode: false,
-            previewFocus: false,
-            previewViewport: "full",
-            previewZoom: "fit",
-            viewportMenuOpen: false,
-            activeCustomPresetId: null,
-            committeeReviewActive: false,
-            expertScores: null,
-          });
-          return;
-        }
-        set({ studioProjectId: projectId });
-      },
-      setFiles: (files) => set({ files }),
-      upsertFile: (path, content) => {
-        const existing = get().files;
-        const idx = existing.findIndex((f) => f.path === path);
-        if (idx >= 0) {
-          const next = [...existing];
-          next[idx] = {
-            ...next[idx],
-            content,
-            updated_at: new Date().toISOString(),
-          };
-          set({ files: next });
-        } else {
-          set({
-            files: [
-              ...existing,
-              {
-                id: `temp-${path}`,
-                project_id: "",
-                tenant_id: "",
-                path,
-                content,
-                updated_at: new Date().toISOString(),
-              },
-            ],
-          });
-        }
-      },
-      appendFileChunk: (path, chunk) => {
+      setStudioProjectId: (projectId) =>
+        set((state) =>
+          state.studioProjectId && state.studioProjectId !== projectId
+            ? { ...emptyProject, studioProjectId: projectId }
+            : { studioProjectId: projectId },
+        ),
+      setFiles: (files) =>
         set((state) => ({
-          streamingPaths: {
-            ...state.streamingPaths,
-            [path]: (state.streamingPaths[path] ?? "") + chunk,
-          },
-        }));
-        scheduleStreamingFlush();
-      },
-      flushStreamingToFiles: () => {
-        const { streamingPaths, files } = get();
-        const paths = Object.keys(streamingPaths);
-        if (paths.length === 0) return;
-
-        const next = [...files];
-        let changed = false;
-
-        for (const path of paths) {
-          const content = streamingPaths[path] ?? "";
-          const idx = next.findIndex((f) => f.path === path);
-          if (idx >= 0) {
-            if (next[idx].content === content) continue;
-            next[idx] = {
-              ...next[idx],
-              content,
-              updated_at: new Date().toISOString(),
-            };
-            changed = true;
-          } else {
-            next.push({
-              id: `temp-${path}`,
-              project_id: "",
-              tenant_id: "",
-              path,
-              content,
-              updated_at: new Date().toISOString(),
-            });
-            changed = true;
-          }
-        }
-
-        if (changed) set({ files: next });
-      },
+          files,
+          // Un fichier réécrit entre-temps rend caduques les modifications en attente.
+          drafts: Object.fromEntries(
+            Object.entries(state.drafts).filter(
+              ([path]) => contentOf(files, path) === contentOf(state.files, path),
+            ),
+          ),
+          selectedPath: files.some((file) => file.path === state.selectedPath)
+            ? state.selectedPath
+            : (listSitePages(files)[0] ?? files[0]?.path ?? null),
+          previewPage: findSitePage(files, state.previewPage)
+            ? state.previewPage
+            : (listSitePages(files)[0] ?? "index.html"),
+        })),
+      upsertFile: (path, content) =>
+        set((state) => ({
+          files: state.files.map((file) =>
+            file.path === path
+              ? { ...file, content, updated_at: new Date().toISOString() }
+              : file,
+          ),
+        })),
+      setDraft: (path, content) =>
+        set((state) => {
+          const others = Object.fromEntries(
+            Object.entries(state.drafts).filter(([other]) => other !== path),
+          );
+          const unchanged = content === null || content === contentOf(state.files, path);
+          return { drafts: unchanged ? others : { ...others, [path]: content } };
+        }),
       selectPath: (path) => set({ selectedPath: path }),
       setPreviewPage: (page) => set({ previewPage: page }),
-      setPreviewHtml: (html) => {
-        if (get().previewHtml === html) return;
-        set({ previewHtml: html });
-      },
-      setPhase: (phase) => set({ phase }),
-      setStatusMessage: (msg) => set({ statusMessage: msg }),
-      setProgress: (percent, done, pending) =>
-        set({ progressPercent: percent, progressDone: done, progressPending: pending }),
-      setPlan: (plan) => set({ plan }),
-      addChatMessage: (role, content) =>
-        set({ chatMessages: [...get().chatMessages, { role, content }] }),
-      resetStreaming: () => {
-        cancelStreamingFlush();
-        set({ streamingPaths: {} });
-      },
+      reloadPreview: () => set((state) => ({ previewReload: state.previewReload + 1 })),
+      addChatMessage: (message) =>
+        set((state) => ({
+          chatMessages: [...state.chatMessages, { ...message, id: nextId() }].slice(-200),
+        })),
+      removeFromQueue: (id) =>
+        set((state) => ({ queue: state.queue.filter((request) => request.id !== id) })),
       setVisualEditMode: (on) => set({ visualEditMode: on }),
       setCodeVisible: (visible) => set({ codeVisible: visible }),
       setPreviewFocus: (on) =>
-        set({
-          previewFocus: on,
-          ...(on ? { codeVisible: false } : {}),
-        }),
+        set({ previewFocus: on, ...(on ? { codeVisible: false } : {}) }),
       setPreviewViewport: (viewport) =>
         set({
           previewViewport: viewport,
@@ -225,29 +162,28 @@ export const useStudioStore = create<StudioState>()(
       setActiveCustomPresetId: (id) => set({ activeCustomPresetId: id }),
       setPreviewZoom: (zoom) => set({ previewZoom: zoom }),
       setViewportMenuOpen: (open) => set({ viewportMenuOpen: open }),
-      setCommitteeReviewActive: (active) => set({ committeeReviewActive: active }),
-      setExpertScores: (scores) => set({ expertScores: scores }),
     }),
     {
       name: "wp-studio-ui",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({
         studioProjectId: state.studioProjectId,
         chatMessages: state.chatMessages,
+        queue: state.queue,
         selectedPath: state.selectedPath,
         previewPage: state.previewPage,
         previewViewport: state.previewViewport,
         activeCustomPresetId: state.activeCustomPresetId,
       }),
-      // version 2 : supprime l'ancienne entrée sessionStorage qui pouvait
-      // contenir files/previewHtml/streamingPaths (potentiellement > 1 Mo).
+      // Les versions précédentes n'avaient ni identifiants de message ni file d'attente.
       migrate: () => ({
         studioProjectId: null,
         chatMessages: [],
+        queue: [],
         selectedPath: null,
         previewPage: "index.html",
-        previewViewport: "full",
+        previewViewport: "full" as const,
         activeCustomPresetId: null,
       }),
     },

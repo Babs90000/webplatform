@@ -10,10 +10,14 @@ interface ToastProps {
   toast: ToastType;
 }
 
+/** Le temps de lire : une erreur explique souvent quoi faire. */
+const readingTime = ({ type, message }: ToastType): number =>
+  Math.min(15_000, (type === "error" ? 5_000 : 3_000) + message.length * 50);
+
 export const Toast: React.FC<ToastProps> = ({ toast }) => {
   const removeToast = useToastStore((s) => s.removeToast);
   const [isRemoving, setIsRemoving] = useState(false);
-  const duration = toast.duration || 4000;
+  const duration = toast.duration ?? readingTime(toast);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -46,6 +50,7 @@ export const Toast: React.FC<ToastProps> = ({ toast }) => {
       className={`${styles.toast} ${styles[toast.type]} ${
         isRemoving ? styles.removing : ""
       }`}
+      role={toast.type === "error" ? "alert" : "status"}
     >
       <div className={styles.icon}>
         <Icon icon={statusIcon} size="md" />

@@ -23,7 +23,10 @@
   cursor: not-allowed;
 }
 
-.button > span {
+.content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   line-height: 1.2;
 }

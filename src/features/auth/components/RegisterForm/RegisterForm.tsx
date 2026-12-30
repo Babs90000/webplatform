@@ -16,7 +16,7 @@ import { redirectAfterAuth } from "@/lib/authToken";
 const registerSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
   email: z.string().email("Email invalide"),
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
+  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères"),
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -47,9 +47,8 @@ export const RegisterForm: React.FC = () => {
     }
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    if (error) clearError();
-  }, []);
+  // Une erreur laissée par une autre page n'a rien à faire ici.
+  useEffect(() => clearError(), [clearError]);
 
   const onSubmit = async (data: RegisterFormData) => {
     try {

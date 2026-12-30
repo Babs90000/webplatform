@@ -133,7 +133,7 @@ export const PageTree: React.FC<PageTreeProps> = ({ projectId }) => {
 
         {sortedPages.length === 0 ? (
           <div className="p-4 text-[14px] text-zinc-500 text-center bg-zinc-50 rounded-xl border border-dashed border-zinc-200">
-            Aucune page pour l'instant.
+            Aucune page pour l&apos;instant.
           </div>
         ) : (
           <ul className="space-y-1">

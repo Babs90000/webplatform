@@ -12,7 +12,7 @@ test.describe("Sites générés — aperçu studio (iframe)", () => {
   test("affiche le HTML bundlé dans l’iframe", async ({ authedPage: page }) => {
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     const expectations = getSiteExpectations();
@@ -35,7 +35,7 @@ test.describe("Sites générés — aperçu studio (iframe)", () => {
 
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     const expectations = getSiteExpectations();
@@ -60,7 +60,7 @@ test.describe("Sites générés — aperçu studio (iframe)", () => {
     const preview = page.getByTestId("studio-preview-iframe");
     await preview.waitFor({ state: "visible" });
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     const expectations = getSiteExpectations();

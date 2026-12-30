@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -127,9 +127,12 @@ export const BlockCanvas: React.FC<BlockCanvasProps> = ({ pageId }) => {
   const [items, setItems] = useState<Block[]>([]);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
-  useEffect(() => {
+  // Nouvelle réponse du serveur : elle remplace l'ordre affiché.
+  const [shownBlocks, setShownBlocks] = useState<typeof blocks>(undefined);
+  if (blocks !== shownBlocks) {
+    setShownBlocks(blocks);
     setItems(blocks ? [...blocks].sort((a, b) => a.order_index - b.order_index) : []);
-  }, [blocks]);
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -181,7 +184,7 @@ export const BlockCanvas: React.FC<BlockCanvasProps> = ({ pageId }) => {
             <line x1="16" y1="17" x2="8" y2="17"></line>
             <polyline points="10 9 9 9 8 9"></polyline>
           </svg>
-          Sélectionnez une page pour commencer l'édition
+          Sélectionnez une page pour commencer l&apos;édition
         </div>
       </div>
     );
@@ -233,7 +236,7 @@ export const BlockCanvas: React.FC<BlockCanvasProps> = ({ pageId }) => {
               </div>
               <h3 className="text-2xl font-bold text-zinc-900 mb-3 tracking-tight">Une toile vierge</h3>
               <p className="text-zinc-500 max-w-md mb-8 leading-relaxed text-[15px]">
-                Décrivez votre site à {AI_ASSISTANT_NAME} (ex: "Je veux un site pour mon restaurant italien avec un menu"), ou ajoutez des blocs manuellement.
+                Décrivez votre site à {AI_ASSISTANT_NAME} (ex. : « Je veux un site pour mon restaurant italien avec un menu »), ou ajoutez des blocs manuellement.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-4">
                 <button

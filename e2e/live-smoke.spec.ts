@@ -16,7 +16,7 @@ test.describe("Live API — smoke studio", () => {
     await expect(page.getByTestId("studio-layout")).toBeVisible();
     await expect(page.getByTestId("studio-preview-iframe")).toBeVisible();
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     await expectPrimaryHeadingVisible(frame, getSiteExpectations());
@@ -28,7 +28,7 @@ test.describe("Live API — smoke studio", () => {
   test("pas de débordement horizontal dans l’iframe", async ({ authedPage: page }) => {
     await gotoStudio(page);
 
-    const frame = getPreviewFrame(page);
+    const frame = await getPreviewFrame(page);
     if (!frame) throw new Error("Iframe studio introuvable");
 
     await expectPrimaryHeadingVisible(frame, getSiteExpectations());

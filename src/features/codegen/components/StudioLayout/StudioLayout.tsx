@@ -21,7 +21,7 @@ interface StudioLayoutProps {
 
 const MOBILE_DRAWER_MQ = "(max-width: 900px)";
 
-export const StudioLayout: React.FC<StudioLayoutProps> = memo(({
+const StudioLayoutBase: React.FC<StudioLayoutProps> = ({
   toolbar,
   fileTree,
   codeView,
@@ -45,11 +45,12 @@ export const StudioLayout: React.FC<StudioLayoutProps> = memo(({
     setMobileDrawer((current) => (current === "chat" ? "none" : "chat"));
   }, []);
 
-  useEffect(() => {
-    if (previewFocus) {
-      setMobileDrawer("none");
-    }
-  }, [previewFocus]);
+  // « Aperçu seul » ferme les panneaux ouverts.
+  const [wasFocused, setWasFocused] = useState(previewFocus);
+  if (wasFocused !== previewFocus) {
+    setWasFocused(previewFocus);
+    if (previewFocus) setMobileDrawer("none");
+  }
 
   useEffect(() => {
     if (mobileDrawer === "none") return;
@@ -165,4 +166,6 @@ export const StudioLayout: React.FC<StudioLayoutProps> = memo(({
       )}
     </div>
   );
-});
+};
+
+export const StudioLayout = memo(StudioLayoutBase);
