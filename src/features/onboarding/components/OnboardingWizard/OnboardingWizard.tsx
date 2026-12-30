@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./OnboardingWizard.module.css";
 import { OnboardingShell } from "../OnboardingShell";
@@ -17,7 +18,7 @@ import {
   withOtherOption,
 } from "../../lib/questionOther";
 import { toast } from "@/store/toast";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { AI_ASSISTANT_NAME } from "@/lib/branding";
 import {
   useStartOnboarding,
@@ -25,7 +26,7 @@ import {
   useSubmitDynamicAnswers,
   useGenerateSite,
 } from "../../hooks/useOnboarding";
-import type { OnboardingQuestion } from "../../services/onboardingApi";
+import { onboardingApi, type OnboardingQuestion } from "../../services/onboardingApi";
 import { isStudioEnabled } from "@/lib/features";
 import {
   getProjectStudioGeneratePath,
@@ -34,46 +35,105 @@ import {
 import { DesignVariantsPicker } from "../DesignVariantsPicker";
 import { SiteImportPanel } from "../SiteImportPanel";
 import { buildQuestionSteps } from "../../lib/questionSteps";
+import { clearProgress, readProgress, saveProgress } from "../../lib/savedProgress";
 import { rememberStyle } from "@/features/codegen/lib/chosenStyle";
 
 const WELCOME_STEPS = [
-  { num: "1", title: "Brief express", desc: "Quelques questions — ou votre site actuel, dont on reprend logo, photos, coordonnées et avis." },
-  { num: "2", title: "Approfondissement IA", desc: `${AI_ASSISTANT_NAME} affine le brief si nécessaire.` },
-  { num: "3", title: "Studio", desc: "Génération HTML/CSS/JS et aperçu live en quelques minutes." },
+  { num: "1", title: "Votre activité", desc: "Quelques questions, ou l'adresse de votre site actuel : on reprend logo, photos, coordonnées et avis." },
+  { num: "2", title: "Vos préférences", desc: `${AI_ASSISTANT_NAME} pose des questions adaptées à votre métier.` },
+  { num: "3", title: "Votre site", desc: "Il s'écrit en quelques minutes. Vous le retouchez ensuite et le publiez." },
 ] as const;
 
 export const OnboardingWizard: React.FC = () => {
   const router = useRouter();
+  /** Questionnaire retrouvé dans l'onglet après un rechargement. */
+  const [saved] = useState(readProgress);
+  /** Montre d'où viennent les réponses déjà remplies, jusqu'à la première action. */
+  const [resumed, setResumed] = useState(saved !== null);
 
   const [phase, setPhase] = useState<
     "welcome" | "base" | "thinking" | "dynamic" | "variants" | "generating"
-  >("welcome");
-  const [sessionId, setSessionId] = useState<string>("");
-  const [projectId, setProjectId] = useState<string>("");
-  const [baseQuestions, setBaseQuestions] = useState<OnboardingQuestion[]>([]);
-  const [dynamicQuestions, setDynamicQuestions] = useState<OnboardingQuestion[]>([]);
-  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
-  const [currentStep, setCurrentStep] = useState<number>(0);
-  const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  >(saved?.phase ?? "welcome");
+  const [sessionId, setSessionId] = useState<string>(saved?.sessionId ?? "");
+  const [projectId, setProjectId] = useState<string>(saved?.projectId ?? "");
+  const [baseQuestions, setBaseQuestions] = useState<OnboardingQuestion[]>(
+    saved?.baseQuestions ?? [],
+  );
+  const [dynamicQuestions, setDynamicQuestions] = useState<OnboardingQuestion[]>(
+    saved?.dynamicQuestions ?? [],
+  );
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(
+    saved?.selectedStyle ?? null,
+  );
+  const [currentStep, setCurrentStep] = useState<number>(saved?.currentStep ?? 0);
+  const [answers, setAnswers] = useState<Record<string, unknown>>(saved?.answers ?? {});
   const [fakeStatusIndex, setFakeStatusIndex] = useState<number>(0);
   const [startError, setStartError] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
-  const [prefilled, setPrefilled] = useState<Set<string>>(new Set());
+  const [prefilled, setPrefilled] = useState<Set<string>>(new Set(saved?.prefilled));
 
   const startOnboarding = useStartOnboarding();
   const submitBase = useSubmitBaseAnswers();
   const submitDynamic = useSubmitDynamicAnswers();
   const generateSite = useGenerateSite();
 
+  /** Le projet a été supprimé ou archivé entre-temps : on repart de l'accueil. */
+  const leaveClosedSession = (message: string) => {
+    clearProgress();
+    setResumed(false);
+    setStepError(null);
+    setStartError(message);
+    setPhase("welcome");
+  };
+
+  const savedSessionId = saved?.sessionId;
+  useEffect(() => {
+    if (!savedSessionId) return;
+    let left = false;
+    onboardingApi.getSession(savedSessionId).catch((err: unknown) => {
+      // Une coupure n'efface rien : seul un projet fermé ramène à l'accueil.
+      if (left || !(err instanceof ApiError) || err.status !== 404) return;
+      leaveClosedSession("Le projet de ce questionnaire n'est plus ouvert. Vous pouvez en commencer un autre.");
+    });
+    return () => {
+      left = true;
+    };
+  }, [savedSessionId]);
+
+  useEffect(() => {
+    if (phase !== "base" && phase !== "dynamic" && phase !== "variants") return;
+    saveProgress({
+      phase,
+      sessionId,
+      projectId,
+      baseQuestions,
+      dynamicQuestions,
+      answers,
+      prefilled: [...prefilled],
+      currentStep,
+      selectedStyle,
+    });
+  }, [
+    phase,
+    sessionId,
+    projectId,
+    baseQuestions,
+    dynamicQuestions,
+    answers,
+    prefilled,
+    currentStep,
+    selectedStyle,
+  ]);
+
   const statusMessages = isStudioEnabled()
     ? [
-        "Enregistrement de votre brief...",
+        "Enregistrement de vos réponses...",
         "Analyse de vos objectifs...",
-        "Préparation de l'architecte IA...",
-        "Planification de l'architecture du site...",
-        "Configuration du Studio...",
-        "Lancement de la génération de code...",
-        "Préparation des fichiers HTML/CSS/JS...",
+        "Choix des pages...",
+        "Organisation du site...",
+        "Préparation de votre espace...",
+        "Choix des couleurs et des polices...",
+        "Préparation des pages...",
         "Redirection vers votre espace de travail...",
       ]
     : [
@@ -90,9 +150,9 @@ export const OnboardingWizard: React.FC = () => {
   const generationSteps = isStudioEnabled()
     ? [
         "Analyse de vos réponses",
-        "Architecture & design system",
-        "Génération du code",
-        "Ouverture du Studio",
+        "Pages, couleurs et polices",
+        "Écriture du site",
+        "Ouverture de votre espace",
       ]
     : [
         "Analyse de vos réponses et objectifs",
@@ -119,21 +179,33 @@ export const OnboardingWizard: React.FC = () => {
       setSessionId(res.session_id);
       setProjectId(res.project_id);
       setBaseQuestions(res.questions);
-      setAnswers({});
+      const previous = res.answers ?? {};
+      setAnswers(previous);
+      setResumed(Object.keys(previous).length > 0);
+      setDynamicQuestions([]);
+      setSelectedStyle(null);
       setPrefilled(new Set());
       setCurrentStep(0);
       setPhase("base");
     } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.status === 401
-            ? "Session expirée — reconnectez-vous pour continuer."
-            : err.message
-          : "Impossible de démarrer l'assistant. Réessayez.";
-      setStartError(message);
-      console.error(err);
+      setStartError(errorMessage(err, "Impossible de démarrer l'assistant. Réessayez."));
     }
   };
+
+  const handleRestart = () => {
+    setAnswers({});
+    setPrefilled(new Set());
+    setDynamicQuestions([]);
+    setSelectedStyle(null);
+    setCurrentStep(0);
+    setStepError(null);
+    setResumed(false);
+    setPhase("base");
+  };
+
+  const sitesLimitReached =
+    startOnboarding.error instanceof ApiError &&
+    startOnboarding.error.code === "sites_limit_reached";
 
   const handleSkipToHermes = async () => {
     setStartError(null);
@@ -153,10 +225,7 @@ export const OnboardingWizard: React.FC = () => {
       toast.success(`Projet prêt — décrivez votre site à ${AI_ASSISTANT_NAME}`);
       router.push(`/projects/${res.project_id}/editor?hermes=1`);
     } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Impossible de créer le projet. Réessayez.";
-      setStartError(message);
-      console.error(err);
+      setStartError(errorMessage(err, "Impossible de créer le projet. Réessayez."));
     }
   };
 
@@ -208,6 +277,7 @@ export const OnboardingWizard: React.FC = () => {
 
   const handleNext = async () => {
     setStepError(null);
+    setResumed(false);
     if (!isCurrentStepValid()) {
       toast.error("Veuillez répondre à cette question obligatoire.");
       return;
@@ -235,14 +305,13 @@ export const OnboardingWizard: React.FC = () => {
           setPhase("variants");
         }
       } catch (err) {
+        const message = errorMessage(err, "Impossible d'enregistrer vos réponses. Réessayez.");
+        if (err instanceof ApiError && err.status === 404) {
+          leaveClosedSession(message);
+          return;
+        }
         setPhase("base");
-        const message =
-          err instanceof ApiError
-            ? err.message
-            : "Impossible d'enregistrer vos réponses. Réessayez.";
         setStepError(message);
-        toast.error(message);
-        console.error(err);
       }
     } else if (phase === "dynamic") {
       setPhase("variants");
@@ -272,9 +341,10 @@ export const OnboardingWizard: React.FC = () => {
       });
 
       await submitDynamic.mutateAsync({ sessionId, answers: dynamicPayload });
+      clearProgress();
 
       if (isStudioEnabled()) {
-        toast.success(`Brief enregistré — ${AI_ASSISTANT_NAME} génère votre site`);
+        toast.success(`Réponses enregistrées — ${AI_ASSISTANT_NAME} écrit votre site`);
         router.push(getProjectStudioGeneratePath(projectId));
         return;
       }
@@ -289,14 +359,18 @@ export const OnboardingWizard: React.FC = () => {
         router.push(`/projects/${projectId}/editor?hermes=1`);
       }
     } catch (err) {
-      setPhase(dynamicQuestions.length > 0 ? "dynamic" : "base");
-      const msg =
-        err instanceof Error ? err.message : "Une erreur est survenue, réessayez.";
-      toast.error(msg);
+      const message = errorMessage(err, "Vos réponses n'ont pas été enregistrées. Réessayez.");
+      if (err instanceof ApiError && err.status === 404) {
+        leaveClosedSession(message);
+        return;
+      }
+      setPhase("variants");
+      setStepError(message);
     }
   };
 
   const handleBack = () => {
+    setStepError(null);
     if (currentStep > 0) {
       setCurrentStep((prev) => prev - 1);
     } else if (phase === "dynamic") {
@@ -304,6 +378,21 @@ export const OnboardingWizard: React.FC = () => {
       setCurrentStep(baseStepCount - 1);
     }
   };
+
+  const resumedNotice = resumed && (
+    <div className={styles.resumedNotice} role="status">
+      <p>Vos réponses précédentes sont toujours là.</p>
+      <button type="button" onClick={handleRestart}>
+        Tout effacer et recommencer
+      </button>
+    </div>
+  );
+
+  const stepErrorBanner = stepError && (
+    <div className={styles.errorBanner} role="alert">
+      <p>{stepError}</p>
+    </div>
+  );
 
   const renderQuestionInput = (question: OnboardingQuestion) => {
     switch (question.type) {
@@ -445,9 +534,9 @@ export const OnboardingWizard: React.FC = () => {
 
   const phaseBadge =
     phase === "base"
-      ? "Étape 1 · Brief"
+      ? "Étape 1 · Votre activité"
       : phase === "dynamic"
-        ? "Étape 2 · Approfondissement"
+        ? "Étape 2 · Vos préférences"
         : undefined;
 
   if (phase === "welcome") {
@@ -464,8 +553,8 @@ export const OnboardingWizard: React.FC = () => {
               <span className={styles.welcomeAccent}> votre site idéal</span>
             </h1>
             <p className={styles.welcomeLead}>
-              Un parcours guidé en quelques minutes — de vos réponses à un site
-              généré en code libre, prêt à personnaliser dans le Studio.
+              Répondez à quelques questions : vous obtenez un site complet, à votre
+              image, que vous pouvez modifier quand vous voulez.
             </p>
             <ol className={styles.welcomeSteps}>
               {WELCOME_STEPS.map((step) => (
@@ -492,8 +581,8 @@ export const OnboardingWizard: React.FC = () => {
               </p>
               {startError && (
                 <div className={styles.errorBanner} role="alert">
-                  <strong>Erreur</strong>
                   <p>{startError}</p>
+                  {sitesLimitReached && <Link href="/dashboard">Voir mes sites</Link>}
                 </div>
               )}
               <Button onClick={handleStart} isLoading={startOnboarding.isPending} fullWidth>
@@ -505,7 +594,7 @@ export const OnboardingWizard: React.FC = () => {
                 onClick={handleSkipToHermes}
                 disabled={startOnboarding.isPending}
               >
-                Ignorer le brief — ouvrir le Studio directement →
+                Commencer sans répondre aux questions
               </button>
             </div>
           </div>
@@ -524,7 +613,7 @@ export const OnboardingWizard: React.FC = () => {
             completedSteps={["Réponses enregistrées"]}
             remainingSteps={[
               "Questions personnalisées",
-              "Préparation du brief",
+              "Préparation de votre site",
             ]}
           />
           <h2 className={styles.thinkingTitle}>Réponses enregistrées</h2>
@@ -555,6 +644,8 @@ export const OnboardingWizard: React.FC = () => {
               Sélectionnez l&apos;ambiance — vous pourrez peaufiner ensuite dans le Studio.
             </p>
           </div>
+          {resumedNotice}
+          {stepErrorBanner}
           <DesignVariantsPicker
             preferredStyle={preferred}
             value={selectedStyle}
@@ -563,9 +654,11 @@ export const OnboardingWizard: React.FC = () => {
           <div className={styles.footerActions}>
             <Button
               variant="secondary"
-              onClick={() =>
-                setPhase(dynamicQuestions.length > 0 ? "dynamic" : "base")
-              }
+              onClick={() => {
+                setStepError(null);
+                setResumed(false);
+                setPhase(dynamicQuestions.length > 0 ? "dynamic" : "base");
+              }}
             >
               <Icon icon={ChevronLeft} size="sm" />
               Retour
@@ -645,12 +738,8 @@ export const OnboardingWizard: React.FC = () => {
         </div>
 
         <div className={styles.questionBody}>
-          {stepError && (
-            <div className={styles.errorBanner} role="alert">
-              <strong>Erreur</strong>
-              <p>{stepError}</p>
-            </div>
-          )}
+          {resumedNotice}
+          {stepErrorBanner}
           {step?.grouped ? (
             <div className={styles.groupFields}>
               {stepQuestions.map((q) => (

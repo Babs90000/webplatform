@@ -31,6 +31,17 @@ export const messagesApi = {
     ).messages;
   },
 
+  /** Tous les messages d'un site, du plus récent au plus ancien. */
+  all: async (projectId: string): Promise<SiteMessage[]> => {
+    const messages = new Map<string, SiteMessage>();
+    for (;;) {
+      const page = await messagesApi.list(projectId, [...messages.values()].at(-1)?.created_at);
+      const known = messages.size;
+      for (const message of page) messages.set(message.id, message);
+      if (page.length < MESSAGES_PER_PAGE || messages.size === known) return [...messages.values()];
+    }
+  },
+
   mark: async (projectId: string, messageId: string, read: boolean): Promise<SiteMessage> =>
     (
       await api.patch<{ message: SiteMessage }>(`/projects/${projectId}/messages/${messageId}`, {

@@ -6,7 +6,9 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/api";
+import { downloadBlob, fileSlug } from "@/lib/download";
 import { toast } from "@/store/toast";
+import { messagesToCsv } from "../lib/messagesCsv";
 import { MESSAGES_PER_PAGE, messagesApi, type SiteMessage } from "../services/messagesApi";
 
 const UNREAD_KEY = ["messages-unread"] as const;
@@ -64,5 +66,16 @@ export const useMessages = (projectId: string) => {
     onError: (err) => toast.error(errorMessage(err, "Suppression impossible. Réessayez.")),
   });
 
-  return { messages, mark, remove };
+  const exportAll = useMutation({
+    mutationFn: async (siteName: string) => {
+      const csv = messagesToCsv(await messagesApi.all(projectId));
+      downloadBlob(
+        new Blob([csv], { type: "text/csv;charset=utf-8" }),
+        `messages-${fileSlug(siteName)}.csv`,
+      );
+    },
+    onError: (err) => toast.error(errorMessage(err, "Export impossible. Réessayez.")),
+  });
+
+  return { messages, mark, remove, exportAll };
 };

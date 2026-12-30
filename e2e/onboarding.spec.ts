@@ -9,7 +9,7 @@ test.describe("Onboarding", () => {
     await expect(page.getByRole("heading", { name: /votre site idéal/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /c'est parti/i })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /ignorer le brief/i }),
+      page.getByRole("button", { name: /sans répondre aux questions/i }),
     ).toBeVisible();
   });
 

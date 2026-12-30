@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, CircleHelp, MoreHorizontal } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 import { AI_ASSISTANT_NAME } from "@/lib/branding";
+import { downloadBlob, fileSlug } from "@/lib/download";
 import { Button } from "@/shared/components/Button";
 import { Icon } from "@/shared/components/Icon";
 import { LoadingDots } from "@/shared/components/LoadingDots";
@@ -52,17 +53,13 @@ interface StudioToolbarProps {
   onOpenLegal: () => void;
   onOpenAnnouncement: () => void;
   onOpenContacts: () => void;
+  onOpenReplaceText: () => void;
+  onOpenVisibility: () => void;
 }
 
 const downloadZip = async (projectId: string, projectName: string): Promise<void> => {
   try {
-    const url = URL.createObjectURL(await fetchSiteZip(projectId));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${projectName.replace(/\s+/g, "-").toLowerCase()}.zip`;
-    link.click();
-    // Le navigateur lit l'adresse après le clic : la retirer aussitôt annule parfois l'envoi.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    downloadBlob(await fetchSiteZip(projectId), `${fileSlug(projectName)}.zip`);
   } catch (err) {
     toast.error(errorMessage(err, "Téléchargement impossible. Réessayez."));
   }
@@ -74,16 +71,43 @@ interface MenuAction {
   disabled?: boolean;
 }
 
+interface MenuGroup {
+  title: string;
+  actions: MenuAction[];
+}
+
 /** Actions moins fréquentes, dans un menu. */
-const MoreMenu: React.FC<{ actions: MenuAction[] }> = ({ actions }) => {
+const MoreMenu: React.FC<{ groups: MenuGroup[] }> = ({ groups }) => {
   const buttonRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<React.CSSProperties | null>(null);
   const close = useCallback(() => setPosition(null), []);
 
   const toggle = (): void => {
     const box = buttonRef.current?.getBoundingClientRect();
-    setPosition(position || !box ? null : { top: box.bottom + 6, left: Math.max(8, box.right - 220) });
+    if (position || !box) return close();
+    const top = box.bottom + 6;
+    setPosition({
+      top,
+      left: Math.max(8, box.right - 240),
+      // Un écran bas fait défiler le menu au lieu de le couper.
+      maxHeight: window.innerHeight - top - 8,
+    });
+  };
+
+  const moveFocus = (event: React.KeyboardEvent): void => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    const targets: Record<string, number> = {
+      ArrowDown: (current + 1) % items.length,
+      ArrowUp: (current <= 0 ? items.length : current) - 1,
+      Home: 0,
+      End: items.length - 1,
+    };
+    if (event.key === "Tab") return close();
+    if (!(event.key in targets)) return;
+    event.preventDefault();
+    items[targets[event.key]]?.focus();
   };
 
   useEffect(() => {
@@ -97,6 +121,7 @@ const MoreMenu: React.FC<{ actions: MenuAction[] }> = ({ actions }) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         close();
+        buttonRef.current?.querySelector("button")?.focus();
       }
     };
     document.addEventListener("mousedown", onPointer);
@@ -126,21 +151,35 @@ const MoreMenu: React.FC<{ actions: MenuAction[] }> = ({ actions }) => {
       </Button>
       {position &&
         createPortal(
-          <div ref={menuRef} className={styles.moreMenu} style={position} role="menu">
-            {actions.map(({ label, onSelect, disabled }) => (
-              <button
-                key={label}
-                type="button"
-                role="menuitem"
-                className={styles.moreItem}
-                disabled={disabled}
-                onClick={() => {
-                  close();
-                  onSelect();
-                }}
-              >
-                {label}
-              </button>
+          <div
+            ref={menuRef}
+            className={styles.moreMenu}
+            style={position}
+            role="menu"
+            aria-label="Plus d'actions"
+            onKeyDown={moveFocus}
+          >
+            {groups.map(({ title, actions }) => (
+              <div key={title} role="group" aria-label={title} className={styles.moreGroup}>
+                <span className={styles.moreTitle} aria-hidden="true">
+                  {title}
+                </span>
+                {actions.map(({ label, onSelect, disabled }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="menuitem"
+                    className={styles.moreItem}
+                    disabled={disabled}
+                    onClick={() => {
+                      close();
+                      onSelect();
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>,
           document.body,
@@ -181,26 +220,54 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onOpenLegal,
   onOpenAnnouncement,
   onOpenContacts,
+  onOpenReplaceText,
+  onOpenVisibility,
 }) => {
   const router = useRouter();
   const isBusy = job !== null;
   const status = job ? jobView(job).message : statusMessage;
 
-  const moreActions: MenuAction[] = [
-    { label: codeVisible ? "Masquer le code" : "Afficher le code", onSelect: onToggleCode, disabled: previewFocus },
-    { label: "Actualiser l'aperçu", onSelect: onRefreshPreview },
+  const moreActions: MenuGroup[] = [
     {
-      label: "Aperçu en plein écran",
-      onSelect: () => window.open(`/projects/${projectId}/preview`, "_blank", "noopener"),
+      title: "Contenu",
+      actions: [
+        { label: "Remplacer un texte partout", onSelect: onOpenReplaceText, disabled: isBusy },
+        { label: "Changer téléphone ou e-mail", onSelect: onOpenContacts, disabled: isBusy },
+        { label: "Afficher une annonce", onSelect: onOpenAnnouncement },
+        { label: "Mentions légales", onSelect: onOpenLegal, disabled: isBusy },
+      ],
     },
-    { label: "Faire relire par six experts", onSelect: onAudit, disabled: isBusy },
-    { label: "Régénérer tout le site", onSelect: onOpenGenerate, disabled: isBusy },
-    { label: "Télécharger le site (ZIP)", onSelect: () => void downloadZip(projectId, projectName) },
-    { label: "Visites du site", onSelect: () => router.push(`/projects/${projectId}/stats`) },
-    { label: "Afficher une annonce", onSelect: onOpenAnnouncement },
-    { label: "Changer téléphone ou e-mail", onSelect: onOpenContacts, disabled: isBusy },
-    { label: "Mentions légales", onSelect: onOpenLegal, disabled: isBusy },
-    { label: "Paramètres du site", onSelect: onOpenSettings },
+    {
+      title: "Site",
+      actions: [
+        { label: "Visites du site", onSelect: () => router.push(`/projects/${projectId}/stats`) },
+        { label: "Référencement Google", onSelect: onOpenVisibility },
+        { label: "Paramètres du site", onSelect: onOpenSettings },
+        { label: "Télécharger le site (ZIP)", onSelect: () => void downloadZip(projectId, projectName) },
+      ],
+    },
+    {
+      title: "Assistant",
+      actions: [
+        { label: "Faire relire par six experts", onSelect: onAudit, disabled: isBusy },
+        { label: "Régénérer tout le site", onSelect: onOpenGenerate, disabled: isBusy },
+      ],
+    },
+    {
+      title: "Affichage",
+      actions: [
+        {
+          label: "Aperçu en plein écran",
+          onSelect: () => window.open(`/projects/${projectId}/preview`, "_blank", "noopener"),
+        },
+        { label: "Actualiser l'aperçu", onSelect: onRefreshPreview },
+        {
+          label: codeVisible ? "Masquer le code" : "Afficher le code",
+          onSelect: onToggleCode,
+          disabled: previewFocus,
+        },
+      ],
+    },
   ];
 
   return (
@@ -223,6 +290,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           variant="ghost"
           size="sm"
           onClick={onOpenShortcuts}
+          className={styles.hidePhone}
           ariaLabel="Guide du studio et raccourcis (?)"
           title="Guide du studio (?)"
         >
@@ -271,7 +339,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               Messages
               {unreadMessages > 0 && <span className={styles.badge}>{unreadMessages}</span>}
             </Link>
-            <MoreMenu actions={moreActions} />
+            <MoreMenu groups={moreActions} />
             <Button variant="cta" size="sm" onClick={onOpenPublish}>
               {isPublished ? "Publication" : "Publier"}
             </Button>

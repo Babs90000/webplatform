@@ -115,12 +115,26 @@
 .moreMenu {
   position: fixed;
   z-index: var(--z-modal);
-  width: 220px;
+  width: 240px;
+  overflow-y: auto;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border-primary);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xl);
   padding: 0.35rem;
+}
+
+.moreGroup + .moreGroup {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--color-border-primary);
+}
+
+.moreTitle {
+  display: block;
+  padding: 0.25rem 0.65rem;
+  color: var(--color-text-tertiary);
+  font-size: 0.75rem;
 }
 
 .moreItem {
@@ -139,6 +153,11 @@
 
 .moreItem:hover:not(:disabled) {
   background: var(--color-bg-elevated);
+}
+
+.moreItem:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: -2px;
 }
 
 .moreItem:disabled {
@@ -164,6 +183,16 @@
 
   .right {
     flex: 1 1 100%;
+    gap: var(--space-xs);
     justify-content: flex-start;
+  }
+
+  /* Deux lignes au lieu de quatre : l'aperçu garde la place. */
+  .right button {
+    padding-inline: 0.625rem;
+  }
+
+  .hidePhone {
+    display: none;
   }
 }

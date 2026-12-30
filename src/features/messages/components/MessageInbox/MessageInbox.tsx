@@ -38,7 +38,7 @@ const replyLink = (message: SiteMessage, siteName: string): string => {
 };
 
 export const MessageInbox: React.FC<MessageInboxProps> = ({ projectId, siteName }) => {
-  const { messages, mark, remove } = useMessages(projectId);
+  const { messages, mark, remove, exportAll } = useMessages(projectId);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const list = messages.data?.pages.flat() ?? [];
@@ -77,6 +77,16 @@ export const MessageInbox: React.FC<MessageInboxProps> = ({ projectId, siteName 
 
   return (
     <>
+      <div className={styles.toolbar}>
+        <Button
+          size="sm"
+          variant="secondary"
+          isLoading={exportAll.isPending}
+          onClick={() => exportAll.mutate(siteName)}
+        >
+          Exporter pour Excel
+        </Button>
+      </div>
       <ul className={styles.list}>
         {list.map((message) => {
           const isOpen = openId === message.id;

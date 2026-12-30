@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Créer un projet | WebPlatform",
   description:
-    "Brief guidé par Koala Codeur — de vos réponses à un site généré en code libre.",
+    "Répondez à quelques questions et obtenez un site complet, à votre image.",
 };
 
 const OnboardingLayout: React.FC<{ children: React.ReactNode }> = ({

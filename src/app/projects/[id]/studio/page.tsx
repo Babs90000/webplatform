@@ -40,6 +40,8 @@ import { AnnouncementModal } from "@/features/projects/components/AnnouncementMo
 import { ContactsModal } from "@/features/projects/components/ContactsModal";
 import { LegalModal } from "@/features/projects/components/LegalModal";
 import { PublishModal } from "@/features/projects/components/PublishModal";
+import { ReplaceTextModal } from "@/features/projects/components/ReplaceTextModal";
+import { VisibilityModal } from "@/features/projects/components/VisibilityModal";
 import { useProject } from "@/features/projects/hooks/useProjects";
 import { errorMessage } from "@/lib/api";
 import { AuthGuard } from "@/shared/components/AuthGuard";
@@ -54,7 +56,9 @@ type Dialog =
   | "viewport"
   | "legal"
   | "announcement"
-  | "contacts";
+  | "contacts"
+  | "replaceText"
+  | "visibility";
 
 const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
   const { data: project, refetch: refetchProject } = useProject(projectId);
@@ -208,6 +212,8 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
             onOpenLegal={() => setDialog("legal")}
             onOpenAnnouncement={() => setDialog("announcement")}
             onOpenContacts={() => setDialog("contacts")}
+            onOpenReplaceText={() => setDialog("replaceText")}
+            onOpenVisibility={() => setDialog("visibility")}
           />
         }
         fileTree={
@@ -319,6 +325,16 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
         isPublished={project?.status === "published"}
       />
       <ContactsModal isOpen={dialog === "contacts"} onClose={closeDialog} projectId={projectId} />
+      <ReplaceTextModal
+        isOpen={dialog === "replaceText"}
+        onClose={closeDialog}
+        projectId={projectId}
+      />
+      <VisibilityModal
+        isOpen={dialog === "visibility"}
+        onClose={closeDialog}
+        projectId={projectId}
+      />
       <LegalModal isOpen={dialog === "legal"} onClose={closeDialog} projectId={projectId} />
       <StudioShortcutsModal isOpen={dialog === "shortcuts"} onClose={closeDialog} />
       <CustomViewportModal
