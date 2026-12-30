@@ -1,0 +1,27 @@
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+.item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.item button {
+  align-self: flex-start;
+}
+
+.current {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pages {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
