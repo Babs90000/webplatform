@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   loadCustomPreviewPresets,
   removeCustomPreviewPreset,
@@ -14,15 +14,11 @@ export const useCustomPreviewPresets = (): {
   deletePreset: (id: string) => void;
   refresh: () => void;
 } => {
-  const [presets, setPresets] = useState<CustomPreviewPreset[]>([]);
+  const [presets, setPresets] = useState(loadCustomPreviewPresets);
 
   const refresh = useCallback(() => {
     setPresets(loadCustomPreviewPresets());
   }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   const savePreset = useCallback(
     (input: Omit<CustomPreviewPreset, "id"> & { id?: string }) => {

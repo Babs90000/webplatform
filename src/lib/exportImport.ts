@@ -61,7 +61,7 @@ export const downloadJson = (data: string, filename: string) => {
 /**
  * Import JSON file
  */
-export const importJsonFile = (file: File): Promise<any> => {
+export const importJsonFile = (file: File): Promise<unknown> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {

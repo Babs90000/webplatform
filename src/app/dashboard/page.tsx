@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { DashboardContent } from "./DashboardContent";
@@ -39,9 +38,7 @@ export default async function DashboardPage() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Suspense fallback={null}>
-        <DashboardContent />
-      </Suspense>
+      <DashboardContent />
     </HydrationBoundary>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -17,7 +17,7 @@ const schema = z
     password: z
       .string()
       .min(1, "Mot de passe requis")
-      .min(6, "Au moins 6 caractères"),
+      .min(8, "Au moins 8 caractères"),
     confirmPassword: z.string().min(1, "Confirmation requise"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -26,6 +26,8 @@ const schema = z
   });
 
 type FormData = z.infer<typeof schema>;
+
+const noSubscription = (): (() => void) => () => {};
 
 const readTokenFromHash = (): string | null => {
   if (typeof window === "undefined") return null;
@@ -41,14 +43,11 @@ const readTokenFromHash = (): string | null => {
 
 export const ResetPasswordForm: React.FC = () => {
   const searchParams = useSearchParams();
-  const [hashToken, setHashToken] = useState<string | null>(null);
+  // Lu dans l'adresse, absente au premier rendu côté serveur.
+  const hashToken = useSyncExternalStore(noSubscription, readTokenFromHash, () => null);
   const [isLoading, setIsLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    setHashToken(readTokenFromHash());
-  }, []);
 
   const accessToken = useMemo(() => {
     return (

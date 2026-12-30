@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useEffectEvent, useState } from "react";
 import styles from "./DesignVariantsPicker.module.css";
 import { api } from "@/lib/api";
 
@@ -26,6 +26,10 @@ export const DesignVariantsPicker: React.FC<DesignVariantsPickerProps> = ({
   const [variants, setVariants] = useState<DesignVariantOption[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const selectFirst = useEffectEvent((styleId?: string) => {
+    if (!value && styleId) onChange(styleId);
+  });
+
   useEffect(() => {
     let cancelled = false;
     const load = async (): Promise<void> => {
@@ -38,7 +42,7 @@ export const DesignVariantsPicker: React.FC<DesignVariantsPickerProps> = ({
         );
         if (cancelled) return;
         setVariants(res.variants);
-        if (!value && res.variants[0]) onChange(res.variants[0].id);
+        selectFirst(res.variants[0]?.id);
       } catch (err) {
         if (!cancelled) {
           setError(

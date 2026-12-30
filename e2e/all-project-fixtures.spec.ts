@@ -43,7 +43,7 @@ for (const entry of manifest.fixtures) {
     test("aperçu iframe — contenu principal", async ({ page }) => {
       await gotoStudio(page);
 
-      const frame = getPreviewFrame(page);
+      const frame = await getPreviewFrame(page);
       if (!frame) throw new Error("Iframe studio introuvable");
 
       const expectations = getSiteExpectations();
@@ -61,7 +61,7 @@ for (const entry of manifest.fixtures) {
 
       await gotoStudio(page);
 
-      const frame = getPreviewFrame(page);
+      const frame = await getPreviewFrame(page);
       if (!frame) throw new Error("Iframe studio introuvable");
 
       const expectations = getSiteExpectations();
@@ -79,7 +79,7 @@ for (const entry of manifest.fixtures) {
     test("aperçu iframe — a11y", async ({ page }) => {
       await gotoStudio(page);
 
-      const frame = getPreviewFrame(page);
+      const frame = await getPreviewFrame(page);
       if (!frame) throw new Error("Iframe studio introuvable");
 
       await expectPrimaryHeadingVisible(frame, getSiteExpectations());
@@ -94,7 +94,7 @@ for (const entry of manifest.fixtures) {
       const preview = page.getByTestId("studio-preview-iframe");
       await preview.waitFor({ state: "visible" });
 
-      const frame = getPreviewFrame(page);
+      const frame = await getPreviewFrame(page);
       if (!frame) throw new Error("Iframe studio introuvable");
 
       await expectPrimaryHeadingVisible(frame, getSiteExpectations());

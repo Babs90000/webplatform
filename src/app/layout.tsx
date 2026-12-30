@@ -35,6 +35,7 @@ export const metadata: Metadata = {
 const RootLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <html
+      data-scroll-behavior="smooth"
       lang="fr"
       className={`${jakarta.variable} ${jetbrainsMono.variable}`}
     >

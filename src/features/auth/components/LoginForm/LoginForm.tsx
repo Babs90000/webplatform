@@ -12,17 +12,13 @@ import { LoadingScreen } from "@/shared/components/LoadingScreen";
 import { ClientOnly } from "@/shared/components/ClientOnly";
 import { useZodForm } from "@/shared/hooks/useZodForm";
 import { useAuth } from "../../hooks/useAuth";
-import { mapAuthError } from "../../utils/mapAuthError";
-import { ApiError } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { redirectAfterAuth, resolvePostLoginPath } from "@/lib/authToken";
 import { toast } from "@/store/toast";
 
 const loginSchema = z.object({
   email: z.string().min(1, "Email requis").email("Email invalide"),
-  password: z
-    .string()
-    .min(1, "Mot de passe requis")
-    .min(6, "Le mot de passe doit contenir au moins 6 caractères"),
+  password: z.string().min(1, "Mot de passe requis"),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -32,7 +28,10 @@ const LoginFormFields: React.FC = () => {
   const searchParams = useSearchParams();
   const { login, isLoading, isAuthenticated } = useAuth();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const sessionNotice =
+    !isAuthenticated && searchParams.get("reason") === "session"
+      ? "Votre session a expiré ou n'est plus valide. Reconnectez-vous pour continuer."
+      : null;
   const redirectPath = resolvePostLoginPath(searchParams.get("redirect"));
 
   const {
@@ -57,13 +56,6 @@ const LoginFormFields: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated) return;
 
-    if (searchParams.get("reason") === "session") {
-      setSessionNotice(
-        "Votre session a expiré ou n'est plus valide. Reconnectez-vous pour continuer.",
-      );
-      toast.error("Session expirée — reconnectez-vous");
-    }
-
     const hasCredentialsInUrl =
       searchParams.has("email") || searchParams.has("password");
     if (hasCredentialsInUrl) {
@@ -81,13 +73,7 @@ const LoginFormFields: React.FC = () => {
       // La redirection est gérée par le useEffect sur isAuthenticated ci-dessus.
       // Ne pas appeler redirectAfterAuth ici — double appel = deux navigations simultanées.
     } catch (err) {
-      const raw =
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Erreur de connexion";
-      const message = mapAuthError(raw, "login");
+      const message = errorMessage(err, "Connexion impossible. Réessayez.");
       setSubmitError(message);
       toast.error(message);
     }

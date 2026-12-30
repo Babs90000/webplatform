@@ -7,7 +7,7 @@ on:
 
 jobs:
   unit:
-    name: Unit (Vitest)
+    name: Types, lint et tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm test:unit
+      - run: pnpm build
 
   # E2E Playwright : exécution locale contre la prod uniquement
   #   cp .env.e2e.example .env.e2e.local  →  pnpm test:e2e

@@ -12,6 +12,7 @@ import type { Publication } from "../../services/publicationApi";
 import { AddressForm } from "./AddressForm";
 import { AddressList } from "./AddressList";
 import { ChecksSection } from "./ChecksSection";
+import { QrCodeSection } from "./QrCodeSection";
 import { ShareSection } from "./ShareSection";
 import styles from "./PublishModal.module.css";
 
@@ -55,6 +56,11 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     onClose();
   };
 
+  // L'adresse de secours est technique et provisoire : on ne l'imprime pas.
+  const ownAddress = view?.addresses.find(
+    (address) => address.kind !== "direct" && address.state === "active",
+  );
+
   const online = (site: Publication): React.ReactNode => (
     <>
       <section className={styles.online}>
@@ -65,7 +71,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({
         </p>
         {site.url && (
           <div className={styles.linkRow}>
-            <a href={site.url} target="_blank" rel="noopener noreferrer" className={styles.link}>
+            {/* Pas de « noreferrer » : le propriétaire serait compté comme visiteur. */}
+            <a href={site.url} target="_blank" rel="noopener" className={styles.link}>
               {site.url.replace(/^https?:\/\/|\/$/g, "")}
             </a>
             <CopyButton value={site.url} what="l'adresse du site" />
@@ -87,6 +94,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
         isChecking={check.isPending}
         onCheck={() => check.mutate()}
       />
+      {ownAddress && <QrCodeSection siteUrl={ownAddress.url} />}
       <details className={styles.details}>
         <summary>Changer d&apos;adresse</summary>
         <AddressForm

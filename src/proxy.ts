@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 const TOKEN_COOKIE = "webplatform_token";
-const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 const readTokenFromCookie = (request: NextRequest): string | undefined => {
   const raw = request.cookies.get(TOKEN_COOKIE)?.value;
@@ -27,6 +27,9 @@ export const proxy = (request: NextRequest): NextResponse => {
       ? NextResponse.redirect(new URL("/dashboard", request.url))
       : NextResponse.next();
   }
+  // Le lien reçu par e-mail doit s'ouvrir même si une session existe déjà.
+  if (pathname === "/reset-password") return NextResponse.next();
+
   const isAuthPage = AUTH_PAGES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );

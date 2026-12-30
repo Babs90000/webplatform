@@ -170,12 +170,17 @@
   color: var(--color-text-secondary);
 }
 
-.messages {
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.shortcut {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
-  margin-top: var(--space-sm);
   padding: 4px 10px;
   border-radius: var(--radius-full);
   background: rgba(99, 102, 241, 0.16);
@@ -185,7 +190,7 @@
   text-decoration: none;
 }
 
-.messages:hover {
+.shortcut:hover {
   background: rgba(99, 102, 241, 0.28);
 }
 

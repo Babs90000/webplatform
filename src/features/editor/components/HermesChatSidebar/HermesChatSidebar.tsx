@@ -111,7 +111,7 @@ export const HermesChatSidebar: React.FC<HermesChatSidebarProps> = ({
             </div>
             <h3 className="text-lg font-bold text-zinc-800 mb-2">Bonjour !</h3>
             <p className="text-[14px] text-zinc-500 max-w-[240px] leading-relaxed mb-8">
-              Que souhaitez-vous ajouter ou modifier sur votre site aujourd'hui ?
+              Que souhaitez-vous ajouter ou modifier sur votre site aujourd&apos;hui ?
             </p>
             
             <div className="flex flex-col gap-2 w-full max-w-[260px]">
@@ -204,7 +204,7 @@ export const HermesChatSidebar: React.FC<HermesChatSidebarProps> = ({
           </button>
         </form>
         <div className="text-center mt-2.5">
-          <span className="text-[11px] text-zinc-400">L'IA peut faire des erreurs. Vérifiez le rendu.</span>
+          <span className="text-[11px] text-zinc-400">L&apos;IA peut faire des erreurs. Vérifiez le rendu.</span>
         </div>
       </div>
     </div>

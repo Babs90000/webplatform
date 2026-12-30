@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import styles from "./DeleteProjectModal.module.css";
 import { Modal } from "@/shared/components/Modal";
 import { Button } from "@/shared/components/Button";
@@ -42,7 +42,11 @@ const daysRemaining = (deletedAt: string): number => {
   return Math.max(0, Math.ceil(ms / (1000 * 60 * 60 * 24)));
 };
 
-export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
+/** Démontée à la fermeture : les confirmations repartent de zéro. */
+export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = (props) =>
+  props.isOpen ? <DeleteProjectDialog {...props} /> : null;
+
+const DeleteProjectDialog: React.FC<DeleteProjectModalProps> = ({
   isOpen,
   projectName,
   lifecycle = "active",
@@ -62,13 +66,6 @@ export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
     previousStatus === "published"
       ? "La restauration le remettra en ligne (statut publié)."
       : "La restauration le remettra en brouillon.";
-
-  useEffect(() => {
-    if (!isOpen) {
-      setConfirmPermanent(false);
-      setConfirmTrash(false);
-    }
-  }, [isOpen]);
 
   const handleClose = (): void => {
     if (isPending) return;

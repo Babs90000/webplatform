@@ -76,6 +76,19 @@ describe("PublishModal", () => {
     expect(server.publish).toHaveBeenCalledWith("p1", {});
   });
 
+  it("ne propose un QR code que pour une adresse définitive", async () => {
+    const address = { url: "https://alice-fleurs.exemple.test/", message: "" };
+    server.get.mockResolvedValue({ ...online, addresses: [{ ...address, kind: "direct", state: "active" }] });
+    const first = open();
+    await screen.findByText(/Votre site est en ligne/);
+    expect(screen.queryByText("QR code à imprimer")).toBeNull();
+    first.unmount();
+
+    server.get.mockResolvedValue({ ...online, addresses: [{ ...address, kind: "subdomain", state: "active" }] });
+    open();
+    expect(await screen.findByLabelText("QR code vers alice-fleurs.exemple.test")).toBeInTheDocument();
+  });
+
   it("demande confirmation avant de retirer le site", async () => {
     server.get.mockResolvedValue(online);
     open();

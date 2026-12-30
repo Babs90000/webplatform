@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Archive, Link2, Mail, Trash2 } from "lucide-react";
+import { ArrowRight, Archive, BarChart3, Link2, Mail, Trash2 } from "lucide-react";
 import styles from "./ProjectCard.module.css";
 import { Icon } from "@/shared/components/Icon";
 import type { Project } from "@/types";
@@ -35,6 +35,8 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
     day: "numeric",
     month: "short",
     year: "numeric",
+    // Même date sur le serveur, à l'heure universelle, et dans le navigateur.
+    timeZone: "Europe/Paris",
   });
 
   const statusLabel: Record<Project["status"], string> = {
@@ -138,11 +140,25 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
           {cardInner}
         </Link>
       )}
-      {!isTrashed && unreadMessages > 0 && (
-        <Link href={`/projects/${project.id}/messages`} className={styles.messages}>
-          <Icon icon={Mail} size="xs" />
-          {unreadMessages === 1 ? "1 nouveau message" : `${unreadMessages} nouveaux messages`}
-        </Link>
+      {!isTrashed && (project.status === "published" || unreadMessages > 0) && (
+        <div className={styles.shortcuts}>
+          {project.status === "published" && (
+            <Link
+              href={`/projects/${project.id}/stats`}
+              className={styles.shortcut}
+              aria-label={`Visites de ${project.name}`}
+            >
+              <Icon icon={BarChart3} size="xs" />
+              Visites
+            </Link>
+          )}
+          {unreadMessages > 0 && (
+            <Link href={`/projects/${project.id}/messages`} className={styles.shortcut}>
+              <Icon icon={Mail} size="xs" />
+              {unreadMessages === 1 ? "1 nouveau message" : `${unreadMessages} nouveaux messages`}
+            </Link>
+          )}
+        </div>
       )}
     </div>
   );

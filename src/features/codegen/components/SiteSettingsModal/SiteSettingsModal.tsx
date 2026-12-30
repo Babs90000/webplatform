@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Mail,
   CheckCircle,
@@ -109,44 +109,36 @@ const SMTP_PRESETS: Record<SmtpProvider, SmtpPreset> = {
   },
 };
 
-export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
-  isOpen,
+/** Remontée à chaque ouverture et après chaque enregistrement : le formulaire suit le serveur. */
+export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = (props) =>
+  props.isOpen ? (
+    <SiteSettingsDialog key={JSON.stringify(props.initialSettings)} {...props} />
+  ) : null;
+
+const SiteSettingsDialog: React.FC<SiteSettingsModalProps> = ({
   onClose,
   projectId,
   initialSettings = null,
   initialSiteUrl = "",
   onSaved,
 }) => {
-  const [contactEmail, setContactEmail] = useState("");
-  const [smtpHost, setSmtpHost] = useState("");
-  const [smtpPort, setSmtpPort] = useState("587");
-  const [smtpUser, setSmtpUser] = useState("");
+  const saved = initialSettings ?? {};
+  const [contactEmail, setContactEmail] = useState(saved.contact_email ?? "");
+  const [smtpHost, setSmtpHost] = useState(saved.smtp_host ?? "");
+  const [smtpPort, setSmtpPort] = useState(String(saved.smtp_port ?? 587));
+  const [smtpUser, setSmtpUser] = useState(saved.smtp_user ?? "");
   const [smtpPass, setSmtpPass] = useState("");
-  const [smtpFrom, setSmtpFrom] = useState("");
-  const [smtpSecure, setSmtpSecure] = useState(false);
-  const [smtpConfigured, setSmtpConfigured] = useState(false);
+  const [smtpFrom, setSmtpFrom] = useState(saved.smtp_from ?? "");
+  const [smtpSecure, setSmtpSecure] = useState(
+    saved.smtp_secure === true || saved.smtp_port === 465,
+  );
+  const [smtpConfigured, setSmtpConfigured] = useState(saved.smtp_configured === true);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(!saved.smtp_configured);
   const [activeProvider, setActiveProvider] = useState<SmtpProvider>("gmail");
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const s = initialSettings ?? {};
-    setContactEmail(s.contact_email ?? "");
-    setSmtpHost(s.smtp_host ?? "");
-    setSmtpPort(String(s.smtp_port ?? 587));
-    setSmtpUser(s.smtp_user ?? "");
-    setSmtpPass("");
-    setSmtpFrom(s.smtp_from ?? "");
-    setSmtpSecure(s.smtp_secure === true || s.smtp_port === 465);
-    setSmtpConfigured(s.smtp_configured === true);
-    setShowGuide(!s.smtp_configured);
-  }, [isOpen, initialSettings]);
-
-  if (!isOpen) return null;
 
   const applyPreset = (key: SmtpProvider): void => {
     const p = SMTP_PRESETS[key];

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CreditCard, LayoutGrid, LogOut, Menu, Plus, Settings, X } from "lucide-react";
 import styles from "./AppNavbar.module.css";
 import { Button } from "@/shared/components/Button";
@@ -30,6 +30,7 @@ const LogoMark: React.FC = () => (
 
 export const AppNavbar: React.FC = () => {
   const router = useRouter();
+  const inSettings = usePathname()?.startsWith("/settings") ?? false;
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
@@ -86,7 +87,7 @@ export const AppNavbar: React.FC = () => {
 
         <nav className={styles.desktopNav} aria-label="Actions">
           <Button
-            variant="secondary"
+            variant={inSettings ? "ghost" : "secondary"}
             size="sm"
             onClick={() => router.push("/dashboard")}
           >
@@ -102,7 +103,7 @@ export const AppNavbar: React.FC = () => {
             Abonnement
           </Button>
           <Button
-            variant="ghost"
+            variant={inSettings ? "secondary" : "ghost"}
             size="sm"
             onClick={() => router.push("/settings")}
           >

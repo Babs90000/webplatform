@@ -49,7 +49,10 @@ export const PreviewViewportMenu: React.FC<PreviewViewportMenuProps> = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [internalOpen, setInternalOpen] = useState(false);
-  const [focusedIndex, setFocusedIndex] = useState(0);
+  // Au clavier, la liste s'ouvre sur l'écran en cours.
+  const [movedTo, setFocusedIndex] = useState<number | null>(null);
+  const selectedIndex = Math.max(0, PREVIEW_VIEWPORT_OPTIONS.findIndex((o) => o.id === value));
+  const focusedIndex = movedTo ?? selectedIndex;
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
 
   const isOpen = controlledOpen ?? internalOpen;
@@ -57,6 +60,7 @@ export const PreviewViewportMenu: React.FC<PreviewViewportMenuProps> = ({
     (next: boolean) => {
       if (controlledOpen === undefined) setInternalOpen(next);
       onOpenChange?.(next);
+      setFocusedIndex(null);
     },
     [controlledOpen, onOpenChange],
   );
@@ -90,8 +94,6 @@ export const PreviewViewportMenu: React.FC<PreviewViewportMenuProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     updateMenuPosition();
-    const idx = PREVIEW_VIEWPORT_OPTIONS.findIndex((o) => o.id === value);
-    setFocusedIndex(idx >= 0 ? idx : 0);
 
     const onDocClick = (event: MouseEvent): void => {
       const target = event.target as Node;
@@ -110,20 +112,18 @@ export const PreviewViewportMenu: React.FC<PreviewViewportMenuProps> = ({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onResize, true);
     };
-  }, [isOpen, setOpen, updateMenuPosition, value]);
+  }, [isOpen, setOpen, updateMenuPosition]);
 
   const handleMenuKeyDown = (event: React.KeyboardEvent): void => {
     if (!isOpen) return;
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setFocusedIndex((i) => (i + 1) % PREVIEW_VIEWPORT_OPTIONS.length);
+      setFocusedIndex((focusedIndex + 1) % PREVIEW_VIEWPORT_OPTIONS.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setFocusedIndex(
-        (i) =>
-          (i - 1 + PREVIEW_VIEWPORT_OPTIONS.length) %
-          PREVIEW_VIEWPORT_OPTIONS.length,
+        (focusedIndex - 1 + PREVIEW_VIEWPORT_OPTIONS.length) % PREVIEW_VIEWPORT_OPTIONS.length,
       );
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
