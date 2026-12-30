@@ -6,7 +6,7 @@ test.describe("Dashboard", () => {
   test("affiche la liste des projets mockés", async ({ authedPage: page }) => {
     await gotoDashboard(page);
 
-    await expect(page.getByRole("heading", { name: "Mes projets" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mes sites" })).toBeVisible();
 
     if (isMockMode()) {
       await expect(page.getByText(getFixtureProjectName())).toBeVisible();

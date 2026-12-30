@@ -24,6 +24,14 @@ interface ContactChange {
   messages_follow: boolean;
 }
 
+export interface FoundText {
+  total: number;
+  pages: number;
+  examples: Array<{ path: string; text: string }>;
+  /** Aussi écrit par un script, que le remplacement ne touche pas. */
+  in_scripts: boolean;
+}
+
 export const siteUpdatesApi = {
   announcement: (projectId: string): Promise<AnnouncementState> =>
     api.get<AnnouncementState>(`/projects/${projectId}/announcement`),
@@ -39,4 +47,13 @@ export const siteUpdatesApi = {
     projectId: string,
     change: { kind: ContactKind; from: string; to: string },
   ): Promise<ContactChange> => api.put<ContactChange>(`/projects/${projectId}/contacts`, change),
+
+  searchText: (projectId: string, from: string): Promise<FoundText> =>
+    api.post<FoundText>(`/projects/${projectId}/texts/search`, { from }),
+
+  replaceText: (
+    projectId: string,
+    change: { from: string; to: string },
+  ): Promise<{ files: ProjectFile[]; changed: number }> =>
+    api.put(`/projects/${projectId}/texts`, change),
 };

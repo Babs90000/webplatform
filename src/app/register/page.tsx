@@ -4,17 +4,17 @@ import { AuthLayout } from "@/shared/components/AuthLayout";
 import { RegisterForm } from "@/features/auth/components/RegisterForm";
 
 export const metadata: Metadata = {
-  title: "Create Account | WebPlatform",
-  description: "Create a new WebPlatform account.",
+  title: "Créer un compte | WebPlatform",
+  description: "Créez votre compte WebPlatform et votre premier site.",
 };
 
 const RegisterPage: React.FC = () => {
   return (
     <AuthLayout
-      title="Create an account"
-      subtitle="Start building beautiful websites today"
+      title="Créer un compte"
+      subtitle="Votre premier site en quelques minutes"
     >
-      <Suspense fallback={<div style={{ textAlign: "center", padding: "1rem" }}>Chargement...</div>}>
+      <Suspense fallback={<div style={{ textAlign: "center", padding: "1rem" }}>Chargement…</div>}>
         <RegisterForm />
       </Suspense>
     </AuthLayout>

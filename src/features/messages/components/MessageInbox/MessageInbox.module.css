@@ -1,3 +1,9 @@
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-sm);
+}
+
 .list {
   margin-bottom: var(--space-lg);
   border: 1px solid var(--color-border-primary);

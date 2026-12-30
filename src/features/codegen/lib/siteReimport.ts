@@ -15,6 +15,6 @@ export const describeReimport = (siteImport: SiteImport, filled: string[]): stri
   const count = countFindings(siteImport);
   const found = `${count} élément${count > 1 ? "s" : ""} retrouvé${count > 1 ? "s" : ""} sur votre site`;
   const labels = filled.map((key) => PREFILL_LABELS[key]).filter(Boolean);
-  const completed = labels.length ? ` — brief complété : ${labels.join(", ")}` : "";
+  const completed = labels.length ? ` — réponses complétées : ${labels.join(", ")}` : "";
   return `${found}${completed}. Vos prochaines générations utiliseront ces vraies données.`;
 };

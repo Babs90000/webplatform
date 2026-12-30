@@ -38,6 +38,8 @@ export interface OnboardingStartResponse {
   session_id: string;
   project_id: string;
   questions: OnboardingQuestion[];
+  /** Réponses d'un questionnaire interrompu, à pré-remplir. */
+  answers?: Record<string, unknown>;
 }
 
 export interface BaseAnswersResponse {

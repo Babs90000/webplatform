@@ -246,7 +246,7 @@ export const SiteImportPanel: React.FC<SiteImportPanelProps> = ({
               <Icon icon={Check} size="sm" />
               {filled.length > 0
                 ? `Repris : ${filled.map((k) => PREFILL_LABELS[k] ?? k).join(", ")}. Vérifiez-les aux étapes suivantes.`
-                : "Données associées au brief — vos réponses existantes sont conservées."}
+                : "Informations ajoutées. Vos réponses sont conservées."}
             </p>
           ) : (
             <div className={styles.actions}>

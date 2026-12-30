@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { onboardingApi } from "../services/onboardingApi";
-import { toast } from "@/store/toast";
-import { errorMessage } from "@/lib/api";
+
+// Les erreurs s'affichent dans l'assistant, à côté du bouton concerné.
 
 export const useOnboardingSession = (sessionId: string) => {
   return useQuery({
@@ -12,9 +12,11 @@ export const useOnboardingSession = (sessionId: string) => {
 };
 
 export const useStartOnboarding = () => {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (projectId?: string) => onboardingApi.start(projectId),
-    onError: (error) => toast.error(errorMessage(error, "Le questionnaire n'a pas pu démarrer. Réessayez.")),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects"] }),
   });
 };
 
@@ -34,7 +36,6 @@ export const useSubmitBaseAnswers = () => {
         queryKey: ["onboarding-session", variables.sessionId],
       });
     },
-    onError: (error) => toast.error(errorMessage(error, "Vos réponses n'ont pas été enregistrées. Réessayez.")),
   });
 };
 
@@ -54,7 +55,6 @@ export const useSubmitDynamicAnswers = () => {
         queryKey: ["onboarding-session", variables.sessionId],
       });
     },
-    onError: (error) => toast.error(errorMessage(error, "Vos réponses n'ont pas été enregistrées. Réessayez.")),
   });
 };
 
@@ -72,6 +72,5 @@ export const useGenerateSite = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
-    onError: (error) => toast.error(errorMessage(error, "La création du site n'a pas pu démarrer. Réessayez.")),
   });
 };

@@ -4,6 +4,13 @@
   gap: var(--space-md);
 }
 
+.terms {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .footer {
   margin-top: var(--space-lg);
   text-align: center;

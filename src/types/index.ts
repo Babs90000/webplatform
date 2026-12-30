@@ -379,6 +379,8 @@ export interface ProjectSettings {
   smtp_from?: string;
   smtp_secure?: boolean;
   smtp_configured?: boolean;
+  /** Les messages du formulaire partent aussi par e-mail. */
+  mail_ready?: boolean;
 }
 
 export interface ProjectSmtpSettingsInput {

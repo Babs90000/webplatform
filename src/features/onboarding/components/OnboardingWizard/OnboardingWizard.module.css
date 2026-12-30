@@ -580,11 +580,44 @@
   text-align: left;
 }
 
-.errorBanner strong {
-  display: block;
-  margin-bottom: var(--space-xs);
-  color: #fca5a5;
+.errorBanner a {
+  display: inline-block;
+  margin-top: var(--space-sm);
+  color: inherit;
   font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.resumedNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  width: 100%;
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.resumedNotice p {
+  margin: 0;
+}
+
+.resumedNotice button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .errorBanner p {

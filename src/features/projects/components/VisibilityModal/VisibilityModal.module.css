@@ -1,0 +1,134 @@
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.sections > * + * {
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-border-primary);
+}
+
+.heading {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-left: 1.25rem;
+  list-style: decimal;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.notice {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.steps a {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.steps code {
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.scan > :first-child {
+  flex: 1 1 14rem;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: 20rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+}
+
+.field:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -1px;
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 32rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--color-border-primary);
+  }
+
+  .row > span {
+    display: none;
+  }
+
+  .row > select {
+    grid-row: 2;
+  }
+}

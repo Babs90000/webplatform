@@ -80,7 +80,8 @@ export const RegisterForm: React.FC = () => {
           <Input
             label="Nom complet"
             type="text"
-            placeholder="John Doe"
+            placeholder="Camille Martin"
+            autoComplete="name"
             aria-invalid={!!errors.name}
             aria-describedby={errors.name ? "name-error" : undefined}
             {...registerField("name")}
@@ -96,7 +97,8 @@ export const RegisterForm: React.FC = () => {
           <Input
             label="Email"
             type="email"
-            placeholder="you@example.com"
+            placeholder="vous@exemple.fr"
+            autoComplete="email"
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "email-error" : undefined}
             {...registerField("email")}
@@ -110,9 +112,10 @@ export const RegisterForm: React.FC = () => {
 
         <div>
           <Input
-            label="Mot de passe"
+            label="Mot de passe (8 caractères au moins)"
             type="password"
             placeholder="••••••••"
+            autoComplete="new-password"
             aria-invalid={!!errors.password}
             aria-describedby={errors.password ? "password-error" : undefined}
             {...registerField("password")}
@@ -129,14 +132,25 @@ export const RegisterForm: React.FC = () => {
           fullWidth 
           isLoading={isLoading}
         >
-          Create Account
+          Créer mon compte
         </Button>
+        <p className={styles.terms}>
+          En créant un compte, vous acceptez les{" "}
+          <Link href="/cgu" className={styles.link}>
+            conditions d&apos;utilisation
+          </Link>{" "}
+          et la{" "}
+          <Link href="/privacy" className={styles.link}>
+            politique de confidentialité
+          </Link>
+          .
+        </p>
       </form>
-      
+
       <div className={styles.footer}>
-        Already have an account?{" "}
+        Déjà un compte ?{" "}
         <Link href="/login" className={styles.link}>
-          Sign in
+          Se connecter
         </Link>
       </div>
     </div>

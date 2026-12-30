@@ -38,7 +38,7 @@ describe("briefSiteUrl", () => {
 describe("describeReimport", () => {
   it("compte les éléments et liste les champs complétés", () => {
     expect(describeReimport(site(), ["contact_phone", "address"])).toBe(
-      "4 éléments retrouvés sur votre site — brief complété : téléphone, adresse. Vos prochaines générations utiliseront ces vraies données.",
+      "4 éléments retrouvés sur votre site — réponses complétées : téléphone, adresse. Vos prochaines générations utiliseront ces vraies données.",
     );
   });
 

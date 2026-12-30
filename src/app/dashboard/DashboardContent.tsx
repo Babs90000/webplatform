@@ -8,6 +8,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useProjects } from "@/features/projects/hooks/useProjects";
 import { ProjectList } from "@/features/projects/components/ProjectList";
 import { BillingCard } from "@/features/billing/components/BillingCard";
+import { useBillingStatus } from "@/features/billing/hooks/useBilling";
 import { useCheckoutReturnToast } from "@/features/billing/hooks/useCheckoutReturnToast";
 import type { ProjectListFilter } from "@/features/projects/services/projectsApi";
 
@@ -16,6 +17,10 @@ export const DashboardContent: React.FC = () => {
   const { user } = useAuth();
   const [filter, setFilter] = useState<ProjectListFilter>("active");
   const { data: projects, isLoading, error, refetch } = useProjects(filter);
+
+  const { data: billing } = useBillingStatus();
+  // Une fois l'abonnement réglé, les sites passent en premier.
+  const isSubscribed = billing?.subscription?.status === "active";
 
   useCheckoutReturnToast();
 
@@ -26,7 +31,7 @@ export const DashboardContent: React.FC = () => {
       <div className={styles.container}>
         <header className={styles.pageHeader}>
           <div className={styles.titleBlock}>
-            <h1 className={styles.title}>Mes projets</h1>
+            <h1 className={styles.title}>Mes sites</h1>
             <p className={styles.subtitle}>
               Bon retour{user?.email ? `, ${user.email.split("@")[0]}` : ""}
             </p>
@@ -34,7 +39,7 @@ export const DashboardContent: React.FC = () => {
         </header>
 
         <div className={styles.main}>
-          <BillingCard />
+          {!isSubscribed && <BillingCard />}
 
           <ProjectList
             projects={projects}
@@ -45,6 +50,8 @@ export const DashboardContent: React.FC = () => {
             onRetry={refetch}
             onCreateProject={() => router.push("/onboarding")}
           />
+
+          {isSubscribed && <BillingCard />}
         </div>
       </div>
     </div>

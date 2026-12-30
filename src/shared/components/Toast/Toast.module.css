@@ -17,6 +17,12 @@
   }
 }
 
+@media (max-width: 479px) {
+  .provider > :not(:last-child) {
+    display: none;
+  }
+}
+
 .toast {
   pointer-events: auto;
   display: flex;

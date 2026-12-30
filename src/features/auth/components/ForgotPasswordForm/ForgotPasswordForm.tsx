@@ -77,7 +77,7 @@ export const ForgotPasswordForm: React.FC = () => {
           <Input
             label="Email"
             type="email"
-            placeholder="you@example.com"
+            placeholder="vous@exemple.fr"
             autoComplete="email"
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "forgot-email-error" : undefined}

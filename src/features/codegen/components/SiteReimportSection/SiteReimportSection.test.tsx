@@ -49,7 +49,7 @@ describe("SiteReimportSection", () => {
     await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
     expect(spy).toHaveBeenCalledWith("p1", "plomberie-martin.fr");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "4 éléments retrouvés sur votre site — brief complété : téléphone",
+      "4 éléments retrouvés sur votre site — réponses complétées : téléphone",
     );
     expect(screen.getByDisplayValue("https://plomberie-martin.fr/")).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledTimes(1);
