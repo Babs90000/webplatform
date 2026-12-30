@@ -22,29 +22,6 @@
   color: var(--color-text-primary);
 }
 
-.statusActive {
-  color: var(--color-text-accent);
-}
-
-.statusBadge {
-  @apply flex items-center gap-2;
-  font-size: 0.75rem;
-  color: var(--color-text-tertiary);
-}
-
-.statusBadgeActive {
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-full);
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  color: var(--color-text-accent);
-}
-
-.committeeRow {
-  @apply px-4 pb-3;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
 .messages {
   flex: 1;
   overflow-y: auto;
@@ -66,6 +43,8 @@
   font-size: 0.8125rem;
   line-height: 1.5;
   max-width: 95%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .user {
@@ -79,6 +58,117 @@
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-subtle);
+}
+
+.error {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.warning {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.messageImage {
+  display: block;
+  max-width: 120px;
+  max-height: 90px;
+  margin-bottom: var(--space-xs);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.messageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+.messageActions button,
+.messageActions a {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  list-style: none;
+}
+
+.suggestion {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion:hover {
+  border-color: var(--color-border-focus);
+  color: var(--color-text-primary);
+}
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px dashed var(--color-border-primary);
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+}
+
+.queueTitle {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+}
+
+.queueSend {
+  border: none;
+  background: none;
+  color: var(--color-text-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.queueItem {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.queueItem button {
+  flex-shrink: 0;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.queueItem button:hover {
+  color: var(--color-text-primary);
 }
 
 .form {

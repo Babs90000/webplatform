@@ -5,7 +5,7 @@
 
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { apiServer, ServerApiError } from "./apiServer";
+import { apiServer } from "./apiServer";
 import type { Project } from "@/types";
 import type { BillingStatusResponse } from "@/features/billing/services/billingApi";
 import type { ProjectListFilter } from "@/features/projects/services/projectsApi";
@@ -28,35 +28,27 @@ interface ProjectsListResponse {
   projects: Project[];
 }
 
-/** Récupère les projets côté serveur. Null si non authentifié ou erreur. */
+/*
+ * Une erreur doit remonter : `prefetchQuery` l'ignore et le navigateur refait la
+ * demande. Renvoyer `null` ferait passer une panne pour un compte sans projet.
+ */
+const requireToken = async (): Promise<string> => {
+  const token = await getServerToken();
+  if (!token) throw new Error("Utilisateur non connecté");
+  return token;
+};
+
 export const getServerProjects = cache(
-  async (filter: ProjectListFilter = "active"): Promise<Project[] | null> => {
-    const token = await getServerToken();
-    if (!token) return null;
-    try {
-      const data = await apiServer.get<ProjectsListResponse>(
-        `/projects?filter=${filter}`,
-        token,
-      );
-      return data.projects;
-    } catch (err) {
-      if (err instanceof ServerApiError && err.status === 401) return null;
-      // Erreur réseau ou 5xx — on laisse le client retry
-      return null;
-    }
+  async (filter: ProjectListFilter = "active"): Promise<Project[]> => {
+    const data = await apiServer.get<ProjectsListResponse>(
+      `/projects?filter=${filter}`,
+      await requireToken(),
+    );
+    return data.projects;
   },
 );
 
-/** Récupère le statut billing côté serveur. Null si non authentifié ou erreur. */
 export const getServerBilling = cache(
-  async (): Promise<BillingStatusResponse | null> => {
-    const token = await getServerToken();
-    if (!token) return null;
-    try {
-      return await apiServer.get<BillingStatusResponse>("/billing/status", token);
-    } catch (err) {
-      if (err instanceof ServerApiError && err.status === 401) return null;
-      return null;
-    }
-  },
+  async (): Promise<BillingStatusResponse> =>
+    apiServer.get<BillingStatusResponse>("/billing/status", await requireToken()),
 );

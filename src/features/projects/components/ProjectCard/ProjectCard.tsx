@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Archive, Link2, Trash2 } from "lucide-react";
+import { ArrowRight, Archive, Link2, Mail, Trash2 } from "lucide-react";
 import styles from "./ProjectCard.module.css";
 import { Icon } from "@/shared/components/Icon";
 import type { Project } from "@/types";
@@ -10,6 +10,8 @@ import { getProjectEditorPath } from "@/lib/projectRoutes";
 
 interface ProjectCardProps {
   project: Project;
+  /** Messages de visiteurs pas encore lus. */
+  unreadMessages?: number;
   onManage: (project: Project) => void;
 }
 
@@ -23,6 +25,7 @@ const daysRemainingInTrash = (deletedAt: string): number => {
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
+  unreadMessages = 0,
   onManage,
 }) => {
   const isTrashed = project.status === "trashed";
@@ -54,7 +57,9 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
     }
   };
 
-  const domain = project.custom_domain || `${project.subdomain}.kdevs.io`;
+  const address =
+    project.custom_domain || (project.subdomain ? `${project.subdomain}.kdevs.io` : null);
+  const siteLabel = project.status === "published" && address ? address : "Pas encore en ligne";
 
   const handleManageClick = (
     event: React.MouseEvent<HTMLButtonElement>,
@@ -86,8 +91,8 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
           </h3>
           <div className={styles.url}>
             <Icon icon={Link2} size="xs" />
-            <span className={styles.urlText} title={domain}>
-              {domain}
+            <span className={styles.urlText} title={siteLabel}>
+              {siteLabel}
             </span>
           </div>
         </div>
@@ -131,6 +136,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
           className={styles.cardLink}
         >
           {cardInner}
+        </Link>
+      )}
+      {!isTrashed && unreadMessages > 0 && (
+        <Link href={`/projects/${project.id}/messages`} className={styles.messages}>
+          <Icon icon={Mail} size="xs" />
+          {unreadMessages === 1 ? "1 nouveau message" : `${unreadMessages} nouveaux messages`}
         </Link>
       )}
     </div>

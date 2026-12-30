@@ -24,17 +24,39 @@
   color: var(--color-text-secondary);
 }
 
-.loadingBadge {
-  display: flex;
+.pageSelect {
+  max-width: 14rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.pageSelect:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.undoBtn {
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.25rem 0.65rem;
+  border: 1px solid var(--color-border-primary);
   border-radius: var(--radius-full);
-  background: rgba(99, 102, 241, 0.12);
-  border: 1px solid rgba(99, 102, 241, 0.22);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
   font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-text-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.undoBtn:hover {
+  background: var(--color-bg-elevated);
 }
 
 .toolbarEnd {
@@ -106,19 +128,23 @@
 .shortcutsHint {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
   border-radius: var(--radius-full);
   border: 1px solid rgba(99, 102, 241, 0.22);
   background: rgba(99, 102, 241, 0.1);
   font-size: 0.72rem;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: background var(--transition-fast);
 }
 
-.shortcutsHint:hover {
-  background: rgba(99, 102, 241, 0.16);
+.hintOpen {
+  padding: 0.25rem 0.2rem 0.25rem 0.65rem;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hintOpen:hover {
+  color: var(--color-text-primary);
 }
 
 .hintKey {
@@ -136,11 +162,13 @@
 }
 
 .hintDismiss {
-  margin-left: 0.25rem;
-  padding: 0 0.25rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.35rem;
+  border: none;
+  background: none;
   font-size: 0.9rem;
   line-height: 1;
   color: var(--color-text-tertiary);
+  cursor: pointer;
 }
 
 .hintDismiss:hover {
@@ -323,9 +351,12 @@
   z-index: 2;
 }
 
-.overlayDevice {
-  inset: 0;
-  background: rgba(10, 14, 26, 0.55);
+.overlayFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
 }
 
 .placeholder {

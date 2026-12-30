@@ -1,255 +1,184 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import styles from "./PublishModal.module.css";
+import React, { useState } from "react";
+import Link from "next/link";
+import { errorMessage, ApiError } from "@/lib/api";
 import { Button } from "@/shared/components/Button";
-import { toast } from "@/store/toast";
-import { projectsApi } from "../../services/projectsApi";
-import { ApiError } from "@/lib/api";
+import { CopyButton } from "@/shared/components/CopyButton";
+import { LoadingPanel } from "@/shared/components/LoadingPanel";
+import { Modal } from "@/shared/components/Modal";
+import { usePublication } from "../../hooks/usePublication";
+import type { Publication } from "../../services/publicationApi";
+import { AddressForm } from "./AddressForm";
+import { AddressList } from "./AddressList";
+import { ShareSection } from "./ShareSection";
+import styles from "./PublishModal.module.css";
 
 interface PublishModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
-  initialSubdomain?: string;
-  initialCustomDomain?: string;
+  /** Fichiers modifiés dans l'éditeur de code mais pas enregistrés. */
+  unsavedFiles?: number;
 }
+
+const formatDate = (iso: string): string =>
+  new Date(iso).toLocaleString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 export const PublishModal: React.FC<PublishModalProps> = ({
   isOpen,
   onClose,
   projectId,
-  initialSubdomain = "",
-  initialCustomDomain = "",
+  unsavedFiles = 0,
 }) => {
-  const titleId = useId();
-  const firstFocusRef = useRef<HTMLButtonElement>(null);
-  const [publishType, setPublishType] = useState<"subdomain" | "domain">(
-    "subdomain",
+  const { publication, publish, unpublish, check, openShare, closeShare } = usePublication(
+    projectId,
+    isOpen,
   );
-  const [subdomain, setSubdomain] = useState(initialSubdomain);
-  const [customDomain, setCustomDomain] = useState(initialCustomDomain);
-  const [isLoading, setIsLoading] = useState(false);
-  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+  const view = publication.data;
 
-  const handleClose = useCallback(() => {
-    setPublishedUrl(null);
+  const close = (): void => {
+    setConfirmingRemoval(false);
+    publish.reset();
     onClose();
-  }, [onClose]);
-
-  // Resynchronise l'état à chaque ouverture (les valeurs initiales peuvent avoir changé).
-  useEffect(() => {
-    if (!isOpen) return;
-    setPublishType("subdomain");
-    setSubdomain(initialSubdomain);
-    setCustomDomain(initialCustomDomain);
-    setPublishedUrl(null);
-  }, [isOpen, initialSubdomain, initialCustomDomain]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const id = requestAnimationFrame(() => firstFocusRef.current?.focus());
-    return () => cancelAnimationFrame(id);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, handleClose]);
-
-  if (!isOpen) return null;
-
-  const handlePublish = async () => {
-    setIsLoading(true);
-    try {
-      const payload =
-        publishType === "subdomain"
-          ? { subdomain, custom_domain: "" }
-          : { custom_domain: customDomain, subdomain: "" };
-
-      const res = await projectsApi.publish(projectId, payload);
-      toast.success("Votre projet est en ligne !");
-
-      const url =
-        res.published_url ??
-        (res.project.custom_domain
-          ? `https://${res.project.custom_domain}`
-          : `https://${res.project.subdomain}.kdevs.io`);
-
-      setPublishedUrl(url);
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : "Échec de publication de votre site.";
-      toast.error(message);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
-  return (
-    <div className={styles.modalOverlay} onClick={handleClose} aria-hidden>
-      <div
-        className={styles.modal}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        {publishedUrl ? (
-          <div className={styles.successState}>
-            <span className={styles.successIcon}>🚀</span>
-            <h3 className={styles.successTitle}>Félicitations !</h3>
-            <p>Votre site internet est en ligne à cette adresse :</p>
-            <a
-              href={publishedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.successLink}
-            >
-              {publishedUrl}
+  const online = (site: Publication): React.ReactNode => (
+    <>
+      <section className={styles.online}>
+        <p className={styles.onlineTitle}>
+          <span className={styles.dot} aria-hidden="true" />
+          Votre site est en ligne
+          {site.published_at && ` depuis le ${formatDate(site.published_at)}`}
+        </p>
+        {site.url && (
+          <div className={styles.linkRow}>
+            <a href={site.url} target="_blank" rel="noopener noreferrer" className={styles.link}>
+              {site.url.replace(/^https?:\/\/|\/$/g, "")}
             </a>
-            <div style={{ marginTop: "var(--space-2xl)" }}>
-              <Button onClick={handleClose} fullWidth>
-                Retour à l'éditeur
-              </Button>
-            </div>
+            <CopyButton value={site.url} what="l'adresse du site" />
           </div>
-        ) : (
-          <>
-            <header className={styles.header}>
-              <h3 id={titleId} className={styles.title}>Publier le projet</h3>
-              <button
-                ref={firstFocusRef}
-                onClick={handleClose}
-                className={styles.closeBtn}
-                aria-label="Fermer"
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </header>
+        )}
+      </section>
+      {site.has_changes ? (
+        <div className={styles.update}>
+          <span>Vos dernières modifications ne sont pas encore en ligne.</span>
+          <Button size="sm" variant="cta" isLoading={publish.isPending} onClick={() => publish.mutate({})}>
+            Mettre à jour
+          </Button>
+        </div>
+      ) : (
+        <p className={styles.help}>La version en ligne est à jour.</p>
+      )}
+      <AddressList
+        publication={site}
+        isChecking={check.isPending}
+        onCheck={() => check.mutate()}
+      />
+      <details className={styles.details}>
+        <summary>Changer d&apos;adresse</summary>
+        <AddressForm
+          key={`${site.subdomain}|${site.custom_domain}`}
+          publication={site}
+          submitLabel="Enregistrer et mettre à jour"
+          isPending={publish.isPending}
+          onSubmit={(addresses) => publish.mutate(addresses)}
+        />
+      </details>
+    </>
+  );
 
-            <div className={styles.body}>
-              <div className={styles.tabs}>
-                <button
-                  type="button"
-                  className={`${styles.tab} ${publishType === "subdomain" ? styles.tabActive : ""}`}
-                  onClick={() => setPublishType("subdomain")}
-                >
-                  Sous-domaine gratuit
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.tab} ${publishType === "domain" ? styles.tabActive : ""}`}
-                  onClick={() => setPublishType("domain")}
-                >
-                  Nom de domaine personnalisé
-                </button>
-              </div>
-
-              {publishType === "subdomain" ? (
-                <div className={styles.inputGroup}>
-                  <label className={styles.inputLabel}>
-                    Choisissez votre sous-domaine
-                  </label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.inputPrefix}>https://</span>
-                    <input
-                      type="text"
-                      className={styles.input}
-                      placeholder="mon-super-site"
-                      value={subdomain}
-                      onChange={(e) => setSubdomain(e.target.value)}
-                    />
-                    <span className={styles.inputSuffix}>.kdevs.io</span>
-                  </div>
+  return (
+    <Modal isOpen={isOpen} onClose={close} title={view?.status === "online" ? "Publication" : "Publier le site"}>
+      {publication.isLoading && (
+        <LoadingPanel variant="inline" message="Vérification de la publication…" />
+      )}
+      {publication.error && !view && (
+        <p role="alert" className={styles.error}>
+          {errorMessage(publication.error, "Informations indisponibles.")}{" "}
+          <button type="button" className={styles.textButton} onClick={() => void publication.refetch()}>
+            Réessayer
+          </button>
+        </p>
+      )}
+      {view && (
+        <div className={styles.body}>
+          {unsavedFiles > 0 && (
+            <p className={styles.warning}>
+              {unsavedFiles === 1
+                ? "Un fichier modifié dans le code n'est pas enregistré : il ne sera pas publié."
+                : `${unsavedFiles} fichiers modifiés dans le code ne sont pas enregistrés : ils ne seront pas publiés.`}
+            </p>
+          )}
+          {publish.error && (
+            <p role="alert" className={styles.error}>
+              {errorMessage(publish.error, "Publication impossible. Réessayez dans un instant.")}
+              {publish.error instanceof ApiError && [402, 403].includes(publish.error.status) && (
+                <>
+                  {" "}
+                  <Link href="/dashboard#billing">Voir mon abonnement</Link>
+                </>
+              )}
+            </p>
+          )}
+          {view.missing_images > 0 && (
+            <p className={styles.warning}>
+              {view.missing_images === 1
+                ? "Une image n'a pas pu être copiée : elle dépend encore de son site d'origine et pourrait disparaître."
+                : `${view.missing_images} images n'ont pas pu être copiées : elles dépendent encore de leur site d'origine et pourraient disparaître.`}
+            </p>
+          )}
+          {view.status === "online" ? (
+            online(view)
+          ) : (
+            <AddressForm
+              publication={view}
+              submitLabel="Mettre en ligne"
+              isPending={publish.isPending}
+              onSubmit={(addresses) => publish.mutate(addresses)}
+            />
+          )}
+          <ShareSection
+            share={view.share}
+            isPending={openShare.isPending || closeShare.isPending}
+            onOpen={() => openShare.mutate()}
+            onClose={() => closeShare.mutate()}
+          />
+          {view.status === "online" && (
+            <section className={styles.section}>
+              {confirmingRemoval ? (
+                <div className={styles.update}>
+                  <span>Vos visiteurs ne verront plus le site. Votre travail est conservé.</span>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    isLoading={unpublish.isPending}
+                    onClick={() =>
+                      unpublish.mutate(undefined, { onSettled: () => setConfirmingRemoval(false) })
+                    }
+                  >
+                    Retirer
+                  </Button>
                 </div>
               ) : (
-                <div>
-                  <div className={styles.inputGroup}>
-                    <label className={styles.inputLabel}>
-                      Entrez votre nom de domaine
-                    </label>
-                    <div className={styles.inputWrapper}>
-                      <input
-                        type="text"
-                        className={styles.input}
-                        placeholder="www.mon-entreprise.com"
-                        value={customDomain}
-                        onChange={(e) => setCustomDomain(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.dnsInstructions}>
-                    <h4 className={styles.dnsTitle}>
-                      Configuration DNS requise
-                    </h4>
-                    <p>
-                      Pour lier votre nom de domaine, configurez l'enregistrement
-                      suivant dans votre registrar de nom de domaine (OVH, GoDaddy, etc.) :
-                    </p>
-                    <table className={styles.dnsTable}>
-                      <thead>
-                        <tr>
-                          <th>Type</th>
-                          <th>Nom / Host</th>
-                          <th>Valeur / Cible</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>CNAME</td>
-                          <td>
-                            <code>www</code>
-                          </td>
-                          <td>
-                            <code>cname.kdevs.io</code>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  onClick={() => setConfirmingRemoval(true)}
+                >
+                  Retirer le site du web
+                </button>
               )}
-            </div>
-
-            <footer className={styles.footer}>
-              <Button variant="secondary" onClick={handleClose} disabled={isLoading}>
-                Annuler
-              </Button>
-              <Button
-                onClick={handlePublish}
-                isLoading={isLoading}
-                disabled={
-                  publishType === "subdomain"
-                    ? !subdomain.trim()
-                    : !customDomain.trim()
-                }
-              >
-                Mettre en ligne
-              </Button>
-            </footer>
-          </>
-        )}
-      </div>
-    </div>
+            </section>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 };

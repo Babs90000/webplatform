@@ -34,8 +34,7 @@ import {
 import { DesignVariantsPicker } from "../DesignVariantsPicker";
 import { SiteImportPanel } from "../SiteImportPanel";
 import { buildQuestionSteps } from "../../lib/questionSteps";
-
-const STYLE_OVERRIDE_KEY = "wp-style-override";
+import { rememberStyle } from "@/features/codegen/lib/chosenStyle";
 
 const WELCOME_STEPS = [
   { num: "1", title: "Brief express", desc: "Quelques questions — ou votre site actuel, dont on reprend logo, photos, coordonnées et avis." },
@@ -254,7 +253,7 @@ export const OnboardingWizard: React.FC = () => {
     try {
       setPhase("generating");
       if (selectedStyle) {
-        sessionStorage.setItem(STYLE_OVERRIDE_KEY, selectedStyle);
+        rememberStyle(projectId, selectedStyle);
         allAnswers = {
           ...allAnswers,
           style_vibe: [selectedStyle],

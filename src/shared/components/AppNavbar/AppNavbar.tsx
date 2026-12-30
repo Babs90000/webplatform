@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CreditCard, LogOut, Menu, Plus, Settings, Sparkles, X } from "lucide-react";
+import { CreditCard, LayoutGrid, LogOut, Menu, Plus, Settings, X } from "lucide-react";
 import styles from "./AppNavbar.module.css";
 import { Button } from "@/shared/components/Button";
 import { Icon } from "@/shared/components/Icon";
@@ -69,6 +69,11 @@ export const AppNavbar: React.FC = () => {
     logout();
   };
 
+  const goDashboard = (): void => {
+    closeMenu();
+    router.push("/dashboard");
+  };
+
   const displayName = user?.email?.split("@")[0] ?? "Compte";
 
   return (
@@ -83,10 +88,10 @@ export const AppNavbar: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => router.push("/onboarding")}
+            onClick={() => router.push("/dashboard")}
           >
-            <Icon icon={Sparkles} size="sm" />
-            Assistant
+            <Icon icon={LayoutGrid} size="sm" />
+            Mes sites
           </Button>
           <Button
             variant="ghost"
@@ -154,9 +159,9 @@ export const AppNavbar: React.FC = () => {
             aria-label="Menu compte"
           >
             <p className={styles.mobileEmail}>{user?.email ?? "Compte"}</p>
-            <button type="button" className={styles.mobileItem} onClick={goOnboarding}>
-              <Icon icon={Sparkles} size="sm" />
-              Assistant guidé
+            <button type="button" className={styles.mobileItem} onClick={goDashboard}>
+              <Icon icon={LayoutGrid} size="sm" />
+              Mes sites
             </button>
             <button type="button" className={styles.mobileItem} onClick={goBilling}>
               <Icon icon={CreditCard} size="sm" />
@@ -168,7 +173,7 @@ export const AppNavbar: React.FC = () => {
             </button>
             <button type="button" className={styles.mobileItem} onClick={goOnboarding}>
               <Icon icon={Plus} size="sm" />
-              Nouveau projet
+              Nouveau site
             </button>
             <button
               type="button"

@@ -11,7 +11,7 @@ interface ErrorMessageProps {
 }
 
 export const ErrorMessage: React.FC<ErrorMessageProps> = ({
-  title = "An error occurred",
+  title = "Une erreur est survenue",
   message,
   onRetry,
   className,
@@ -24,7 +24,7 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({
         <p className={styles.message}>{message}</p>
         {onRetry && (
           <button onClick={onRetry} className={styles.retryButton}>
-            Try again
+            Réessayer
           </button>
         )}
       </div>

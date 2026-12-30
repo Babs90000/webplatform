@@ -61,3 +61,14 @@
   color: var(--color-text-tertiary);
   font-size: 0.875rem;
 }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.note {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}

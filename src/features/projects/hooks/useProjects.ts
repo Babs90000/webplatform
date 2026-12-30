@@ -3,7 +3,7 @@ import { projectsApi } from "../services/projectsApi";
 import type { CreateProjectBody, UpdateProjectBody } from "@/types";
 import type { ProjectListFilter } from "../services/projectsApi";
 import { toast } from "@/store/toast";
-import { ApiError } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 
 export const useProjects = (filter: ProjectListFilter = "active") => {
@@ -37,12 +37,9 @@ export const useCreateProject = () => {
     mutationFn: (data: CreateProjectBody) => projectsApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project created successfully");
+      toast.success("Site créé.");
     },
-    onError: (error) => {
-      const message = error instanceof ApiError ? error.message : "Failed to create project";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Création impossible. Réessayez.")),
   });
 };
 
@@ -54,12 +51,9 @@ export const useUpdateProject = (id: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       queryClient.invalidateQueries({ queryKey: ["projects", id] });
-      toast.success("Project updated successfully");
+      toast.success("Modifications enregistrées.");
     },
-    onError: (error) => {
-      const message = error instanceof ApiError ? error.message : "Failed to update project";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Enregistrement impossible. Réessayez.")),
   });
 };
 
@@ -72,13 +66,7 @@ export const useArchiveProject = () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Projet archivé");
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Impossible d'archiver le projet";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Impossible d'archiver le projet")),
   });
 };
 
@@ -91,13 +79,7 @@ export const useTrashProject = () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Projet déplacé dans la corbeille (30 jours)");
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Impossible de mettre le projet à la corbeille";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Impossible de mettre le projet à la corbeille")),
   });
 };
 
@@ -114,13 +96,7 @@ export const useRestoreProject = () => {
           : "Projet restauré en brouillon",
       );
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Impossible de restaurer le projet";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Impossible de restaurer le projet")),
   });
 };
 
@@ -133,12 +109,6 @@ export const useDeleteProject = () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Projet supprimé définitivement");
     },
-    onError: (error) => {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "Impossible de supprimer le projet";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(errorMessage(error, "Impossible de supprimer le projet")),
   });
 };

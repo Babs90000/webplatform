@@ -56,9 +56,9 @@ export interface GenerateResponse {
     slug: string;
     title: string;
     order_index: number;
-    suggested_blocks: any[];
+    suggested_blocks: unknown[];
   }>;
-  suggested_blocks_per_page: Record<string, any[]>;
+  suggested_blocks_per_page: Record<string, unknown[]>;
   blocks_created?: number;
   project_id: string;
 }
@@ -67,9 +67,9 @@ export interface OnboardingSessionState {
   session_id: string;
   project_id: string | null;
   status: "in_progress" | "completed";
-  base_answers: Record<string, any>;
+  base_answers: Record<string, unknown>;
   dynamic_questions: OnboardingQuestion[];
-  dynamic_answers: Record<string, any>;
+  dynamic_answers: Record<string, unknown>;
   structured_brief: string | null;
   remaining_base_questions: string[];
   remaining_dynamic_questions: string[];
@@ -120,7 +120,7 @@ export const onboardingApi = {
 
   submitBaseAnswers: (
     sessionId: string,
-    answers: Record<string, any>,
+    answers: Record<string, unknown>,
   ): Promise<BaseAnswersResponse> => {
     return api.post<BaseAnswersResponse>(
       `/onboarding/${sessionId}/base-answers`,
@@ -131,7 +131,7 @@ export const onboardingApi = {
 
   submitDynamicAnswers: (
     sessionId: string,
-    answers: Record<string, any>,
+    answers: Record<string, unknown>,
   ): Promise<DynamicAnswersResponse> => {
     return api.post<DynamicAnswersResponse>(
       `/onboarding/${sessionId}/dynamic-answers`,

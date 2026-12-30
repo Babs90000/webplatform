@@ -55,7 +55,8 @@ export const useStudioShortcuts = ({
     if (!enabled) return;
 
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target)) return;
+      // Ctrl+C, Cmd+F… restent des commandes du navigateur.
+      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
 
       const key = event.key.toLowerCase();
 
@@ -89,7 +90,7 @@ export const useStudioShortcuts = ({
         return;
       }
 
-      if (/^[1-5]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (/^[1-5]$/.test(event.key)) {
         const viewport = getViewportByShortcut(event.key);
         if (viewport) {
           event.preventDefault();

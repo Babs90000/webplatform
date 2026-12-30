@@ -9,6 +9,7 @@ import { ProjectCard } from "../ProjectCard";
 import { DeleteProjectModal } from "../DeleteProjectModal";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { ErrorMessage } from "@/shared/components/ErrorMessage";
+import { useUnreadMessages } from "@/features/messages/hooks/useMessages";
 import {
   useArchiveProject,
   useDeleteProject,
@@ -59,6 +60,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   onCreateProject,
 }) => {
   const [actionTarget, setActionTarget] = useState<Project | null>(null);
+  const { data: unread } = useUnreadMessages();
   const archiveProject = useArchiveProject();
   const trashProject = useTrashProject();
   const restoreProject = useRestoreProject();
@@ -188,6 +190,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
             <ProjectCard
               key={project.id}
               project={project}
+              unreadMessages={unread?.projects[project.id]}
               onManage={handleActionRequest}
             />
           ))}

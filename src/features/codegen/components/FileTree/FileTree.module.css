@@ -74,3 +74,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.dirty {
+  margin-left: auto;
+  color: var(--color-accent-warning);
+  font-size: 0.625rem;
+}
