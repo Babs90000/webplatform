@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowLeft, CircleHelp, MoreHorizontal } from "lucide-react";
-import { useExportCheckout } from "@/features/billing/hooks/useBilling";
 import { errorMessage } from "@/lib/api";
 import { AI_ASSISTANT_NAME } from "@/lib/branding";
 import { Button } from "@/shared/components/Button";
@@ -49,6 +48,7 @@ interface StudioToolbarProps {
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
   onOpenPublish: () => void;
+  onOpenLegal: () => void;
 }
 
 const downloadZip = async (projectId: string, projectName: string): Promise<void> => {
@@ -175,8 +175,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onOpenSettings,
   onOpenShortcuts,
   onOpenPublish,
+  onOpenLegal,
 }) => {
-  const exportCheckout = useExportCheckout(projectId);
   const isBusy = job !== null;
   const status = job ? jobView(job).message : statusMessage;
 
@@ -190,11 +190,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
     { label: "Faire relire par six experts", onSelect: onAudit, disabled: isBusy },
     { label: "Régénérer tout le site", onSelect: onOpenGenerate, disabled: isBusy },
     { label: "Télécharger le site (ZIP)", onSelect: () => void downloadZip(projectId, projectName) },
-    {
-      label: exportCheckout.isPending ? "Redirection…" : "Acheter l'export",
-      onSelect: () => exportCheckout.mutate(),
-      disabled: exportCheckout.isPending,
-    },
+    { label: "Mentions légales", onSelect: onOpenLegal, disabled: isBusy },
     { label: "Paramètres du site", onSelect: onOpenSettings },
   ];
 

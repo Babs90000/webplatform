@@ -36,13 +36,14 @@ import {
 } from "@/features/codegen/services/codegenApi";
 import { useStudioStore, type ChatMessage } from "@/features/codegen/store/studioStore";
 import { useUnreadMessages } from "@/features/messages/hooks/useMessages";
+import { LegalModal } from "@/features/projects/components/LegalModal";
 import { PublishModal } from "@/features/projects/components/PublishModal";
 import { useProject } from "@/features/projects/hooks/useProjects";
 import { errorMessage } from "@/lib/api";
 import { AuthGuard } from "@/shared/components/AuthGuard";
 import { ErrorMessage } from "@/shared/components/ErrorMessage";
 
-type Dialog = "generate" | "history" | "settings" | "publish" | "shortcuts" | "viewport";
+type Dialog = "generate" | "history" | "settings" | "publish" | "shortcuts" | "viewport" | "legal";
 
 const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
   const { data: project, refetch: refetchProject } = useProject(projectId);
@@ -193,6 +194,7 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
             onOpenSettings={() => setDialog("settings")}
             onOpenShortcuts={() => setDialog("shortcuts")}
             onOpenPublish={() => setDialog("publish")}
+            onOpenLegal={() => setDialog("legal")}
           />
         }
         fileTree={
@@ -224,6 +226,11 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
             onCancelJob={() => void jobs.cancel()}
             onEdit={editVisually}
             onEditRequest={setPendingImage}
+            onFixError={(path, message) =>
+              void jobs.edit({
+                text: `La page ${path} affiche une erreur JavaScript : « ${message} ». Trouve sa cause dans les scripts du site et corrige-la, sans changer l'apparence.`,
+              })
+            }
             onOpenShortcuts={() => setDialog("shortcuts")}
             onOpenViewportMenu={() => studio.setViewportMenuOpen(true)}
           />
@@ -286,7 +293,13 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
         onClose={closeDialog}
         projectId={projectId}
         unsavedFiles={Object.keys(drafts).length}
+        onFix={(instruction) => {
+          closeDialog();
+          void jobs.edit({ text: instruction });
+        }}
+        onOpenLegal={() => setDialog("legal")}
       />
+      <LegalModal isOpen={dialog === "legal"} onClose={closeDialog} projectId={projectId} />
       <StudioShortcutsModal isOpen={dialog === "shortcuts"} onClose={closeDialog} />
       <CustomViewportModal
         isOpen={dialog === "viewport"}

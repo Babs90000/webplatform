@@ -11,6 +11,7 @@ import { usePublication } from "../../hooks/usePublication";
 import type { Publication } from "../../services/publicationApi";
 import { AddressForm } from "./AddressForm";
 import { AddressList } from "./AddressList";
+import { ChecksSection } from "./ChecksSection";
 import { ShareSection } from "./ShareSection";
 import styles from "./PublishModal.module.css";
 
@@ -20,6 +21,9 @@ interface PublishModalProps {
   projectId: string;
   /** Fichiers modifiés dans l'éditeur de code mais pas enregistrés. */
   unsavedFiles?: number;
+  /** Transmet une demande de correction à l'IA. */
+  onFix?: (instruction: string) => void;
+  onOpenLegal?: () => void;
 }
 
 const formatDate = (iso: string): string =>
@@ -35,6 +39,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   onClose,
   projectId,
   unsavedFiles = 0,
+  onFix,
+  onOpenLegal,
 }) => {
   const { publication, publish, unpublish, check, openShare, closeShare } = usePublication(
     projectId,
@@ -134,6 +140,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                 : `${view.missing_images} images n'ont pas pu être copiées : elles dépendent encore de leur site d'origine et pourraient disparaître.`}
             </p>
           )}
+          <ChecksSection projectId={projectId} onFix={onFix} onOpenLegal={onOpenLegal} />
           {view.status === "online" ? (
             online(view)
           ) : (

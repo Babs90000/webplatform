@@ -38,6 +38,8 @@ export const Input = React.forwardRef<
             ref={ref as React.Ref<HTMLTextAreaElement>}
             className={inputClasses}
             suppressHydrationWarning
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${inputId}-error` : undefined}
             {...(rest as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
           />
         ) : (
@@ -46,11 +48,17 @@ export const Input = React.forwardRef<
             ref={ref as React.Ref<HTMLInputElement>}
             className={inputClasses}
             suppressHydrationWarning
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${inputId}-error` : undefined}
             {...rest}
           />
         )}
       </div>
-      {error && <span className={styles.errorMessage}>{error}</span>}
+      {error && (
+        <span id={`${inputId}-error`} role="alert" className={styles.errorMessage}>
+          {error}
+        </span>
+      )}
     </div>
   );
 });

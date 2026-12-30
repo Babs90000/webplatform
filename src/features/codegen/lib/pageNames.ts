@@ -4,6 +4,7 @@ export const pageName = (path: string): string => {
   if (lower.endsWith(".css")) return "Style";
   if (lower.endsWith(".js")) return "Animations";
   if (lower === "index.html") return "Accueil";
+  if (/(?:^|\/)mentions-?legales\.html?$/.test(lower)) return "Mentions légales";
   const slug = lower.replace(/\.html?$/, "").replace(/\/index$/, "").split("/").pop() ?? lower;
   const words = slug.replace(/[-_]+/g, " ").trim();
   return words ? `${words[0].toUpperCase()}${words.slice(1)}` : path;

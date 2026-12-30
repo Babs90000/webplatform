@@ -14,6 +14,7 @@ interface StudioPreviewPanelProps {
   onCancelJob: () => void;
   onEdit: (edit: VisualEdit) => boolean;
   onEditRequest: (request: PreviewEditRequest) => void;
+  onFixError: (page: string, message: string) => void;
   onOpenShortcuts?: () => void;
   onOpenViewportMenu?: () => void;
 }

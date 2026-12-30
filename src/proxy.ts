@@ -16,12 +16,17 @@ const readTokenFromCookie = (request: NextRequest): string | undefined => {
 };
 
 /**
- * Protection des routes (middleware Next.js).
+ * Protection des routes (« proxy » de Next.js).
  * Gating UX basé sur le cookie de session — l'autorisation réelle reste côté API.
  */
-export const middleware = (request: NextRequest): NextResponse => {
+export const proxy = (request: NextRequest): NextResponse => {
   const token = readTokenFromCookie(request);
   const { pathname } = request.nextUrl;
+  if (pathname === "/") {
+    return token
+      ? NextResponse.redirect(new URL("/dashboard", request.url))
+      : NextResponse.next();
+  }
   const isAuthPage = AUTH_PAGES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
@@ -48,6 +53,7 @@ export const middleware = (request: NextRequest): NextResponse => {
 
 export const config = {
   matcher: [
+    "/",
     "/dashboard/:path*",
     "/onboarding/:path*",
     "/projects/:path*",

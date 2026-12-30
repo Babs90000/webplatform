@@ -44,6 +44,8 @@ interface LivePreviewProps {
   onPageChange: (path: string) => void;
   onEdit?: (edit: VisualEdit) => boolean;
   onEditRequest?: (request: PreviewEditRequest) => void;
+  /** Demande à l'IA de réparer un script en erreur sur une page. */
+  onFixError?: (page: string, message: string) => void;
 }
 
 const LivePreviewComponent: React.FC<LivePreviewProps> = ({
@@ -65,11 +67,17 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
   onPageChange,
   onEdit,
   onEditRequest,
+  onFixError,
 }) => {
   const frameWrapRef = useRef<HTMLDivElement>(null);
   const [showShortcutsHint, setShowShortcutsHint] = useState(
     () => typeof window !== "undefined" && !sessionStorage.getItem(STUDIO_SHORTCUTS_SEEN_KEY),
   );
+  const [scriptError, setScriptError] = useState<{
+    files: PreviewFile[];
+    page: string;
+    message: string;
+  } | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   const devicePreview = isDevicePreview(previewViewport);
@@ -130,10 +138,14 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
       onPageChange={onPageChange}
       onEdit={onEdit}
       onEditRequest={onEditRequest}
+      onScriptError={(message) => setScriptError({ files, page, message })}
       testId="studio-preview-iframe"
     />
   );
 
+  /** Oubliée dès que le site ou la page change. */
+  const currentError =
+    !job && scriptError?.files === files && scriptError.page === page ? scriptError : null;
   const firstWriting = job !== null && currentPage === null;
   const view = job ? jobView(job) : null;
 
@@ -206,6 +218,16 @@ const LivePreviewComponent: React.FC<LivePreviewProps> = ({
             <button type="button" className={styles.undoBtn} onClick={onUndo}>
               <Icon icon={Undo2} size="xs" />
               Annuler la retouche
+            </button>
+          )}
+          {currentError && currentPage && onFixError && (
+            <button
+              type="button"
+              className={styles.errorBtn}
+              onClick={() => onFixError(currentPage, currentError.message)}
+              title={currentError.message}
+            >
+              Un script échoue sur cette page · Corriger
             </button>
           )}
           {showNavMobileHint && onOpenViewportMenu && (

@@ -28,10 +28,14 @@ interface SitePreviewFrameProps {
   /** Renvoie `true` si la retouche est appliquée au fichier. */
   onEdit?: (edit: VisualEdit) => boolean;
   onEditRequest?: (request: PreviewEditRequest) => void;
+  /** Un script du site a échoué. */
+  onScriptError?: (message: string) => void;
   testId?: string;
 }
 
 const SHORTCUT_KEYS = /^(?:[1-5mfc?]|Escape)$/i;
+/** Erreurs dues à l'aperçu isolé ou à un script externe : le site publié n'est pas en cause. */
+const ISOLATION_ERROR = /SecurityError|sandbox|insecure|cross-origin|^Script error/i;
 const EDIT_KINDS = new Set(["text", "move", "duplicate", "remove"]);
 
 const isVisualEdit = (value: unknown): value is VisualEdit => {
@@ -78,6 +82,7 @@ export const SitePreviewFrame: React.FC<SitePreviewFrameProps> = ({
   onPageChange,
   onEdit,
   onEditRequest,
+  onScriptError,
   testId,
 }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -148,6 +153,11 @@ export const SitePreviewFrame: React.FC<SitePreviewFrameProps> = ({
         // Après un clic dans l'aperçu, c'est lui qui reçoit les raccourcis du studio.
         if (typeof data.key === "string" && SHORTCUT_KEYS.test(data.key)) {
           window.dispatchEvent(new KeyboardEvent("keydown", { key: data.key }));
+        }
+        break;
+      case "wp-preview-error":
+        if (typeof data.message === "string" && !ISOLATION_ERROR.test(data.message)) {
+          onScriptError?.(data.message.slice(0, 300));
         }
         break;
       case "wp-edit":
