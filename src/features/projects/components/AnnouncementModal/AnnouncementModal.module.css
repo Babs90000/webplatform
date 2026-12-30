@@ -1,0 +1,38 @@
+.status {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 8px;
+  background: var(--color-bg-tertiary);
+  font-size: 0.875rem;
+}
+
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.idea {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.idea:hover {
+  color: var(--color-text-primary);
+}
+
+/* Aperçu fidèle : la barre garde ces couleurs sur tous les sites. */
+.preview {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #18181b;
+  color: #fff;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

@@ -74,3 +74,8 @@
   resize: vertical;
   min-height: 80px;
 }
+
+/* Sans cela, l'icône du calendrier est noire sur fond sombre. */
+.input[type="date"] {
+  color-scheme: dark;
+}

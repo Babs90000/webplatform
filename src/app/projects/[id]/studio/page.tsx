@@ -36,6 +36,8 @@ import {
 } from "@/features/codegen/services/codegenApi";
 import { useStudioStore, type ChatMessage } from "@/features/codegen/store/studioStore";
 import { useUnreadMessages } from "@/features/messages/hooks/useMessages";
+import { AnnouncementModal } from "@/features/projects/components/AnnouncementModal";
+import { ContactsModal } from "@/features/projects/components/ContactsModal";
 import { LegalModal } from "@/features/projects/components/LegalModal";
 import { PublishModal } from "@/features/projects/components/PublishModal";
 import { useProject } from "@/features/projects/hooks/useProjects";
@@ -43,7 +45,16 @@ import { errorMessage } from "@/lib/api";
 import { AuthGuard } from "@/shared/components/AuthGuard";
 import { ErrorMessage } from "@/shared/components/ErrorMessage";
 
-type Dialog = "generate" | "history" | "settings" | "publish" | "shortcuts" | "viewport" | "legal";
+type Dialog =
+  | "generate"
+  | "history"
+  | "settings"
+  | "publish"
+  | "shortcuts"
+  | "viewport"
+  | "legal"
+  | "announcement"
+  | "contacts";
 
 const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
   const { data: project, refetch: refetchProject } = useProject(projectId);
@@ -195,6 +206,8 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
             onOpenShortcuts={() => setDialog("shortcuts")}
             onOpenPublish={() => setDialog("publish")}
             onOpenLegal={() => setDialog("legal")}
+            onOpenAnnouncement={() => setDialog("announcement")}
+            onOpenContacts={() => setDialog("contacts")}
           />
         }
         fileTree={
@@ -299,6 +312,13 @@ const StudioContent: React.FC<{ projectId: string }> = ({ projectId }) => {
         }}
         onOpenLegal={() => setDialog("legal")}
       />
+      <AnnouncementModal
+        isOpen={dialog === "announcement"}
+        onClose={closeDialog}
+        projectId={projectId}
+        isPublished={project?.status === "published"}
+      />
+      <ContactsModal isOpen={dialog === "contacts"} onClose={closeDialog} projectId={projectId} />
       <LegalModal isOpen={dialog === "legal"} onClose={closeDialog} projectId={projectId} />
       <StudioShortcutsModal isOpen={dialog === "shortcuts"} onClose={closeDialog} />
       <CustomViewportModal

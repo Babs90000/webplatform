@@ -50,6 +50,8 @@ interface StudioToolbarProps {
   onOpenShortcuts: () => void;
   onOpenPublish: () => void;
   onOpenLegal: () => void;
+  onOpenAnnouncement: () => void;
+  onOpenContacts: () => void;
 }
 
 const downloadZip = async (projectId: string, projectName: string): Promise<void> => {
@@ -177,6 +179,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onOpenShortcuts,
   onOpenPublish,
   onOpenLegal,
+  onOpenAnnouncement,
+  onOpenContacts,
 }) => {
   const router = useRouter();
   const isBusy = job !== null;
@@ -193,6 +197,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
     { label: "Régénérer tout le site", onSelect: onOpenGenerate, disabled: isBusy },
     { label: "Télécharger le site (ZIP)", onSelect: () => void downloadZip(projectId, projectName) },
     { label: "Visites du site", onSelect: () => router.push(`/projects/${projectId}/stats`) },
+    { label: "Afficher une annonce", onSelect: onOpenAnnouncement },
+    { label: "Changer téléphone ou e-mail", onSelect: onOpenContacts, disabled: isBusy },
     { label: "Mentions légales", onSelect: onOpenLegal, disabled: isBusy },
     { label: "Paramètres du site", onSelect: onOpenSettings },
   ];
